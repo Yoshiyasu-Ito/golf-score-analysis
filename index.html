@@ -72,7 +72,7 @@
   .sum-item .val { font-size: 16px; font-weight: 800; letter-spacing: -0.3px; }
   .sum-item .sub { font-size: 11px; opacity: 0.9; }
 
-  /* Cloud Login Banner (Highly Visible) */
+  /* Cloud Login Banner */
   .auth-banner {
     display: flex;
     justify-content: space-between;
@@ -169,7 +169,7 @@
   }
   .par-btn.active { background: #1e293b; color: #fff; border-color: #1e293b; }
 
-  /* Compact & Ergonomic Input Rows */
+  /* Streamlined Input Rows */
   .btn-grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
   .btn-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
   .btn-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -198,7 +198,7 @@
     border-radius: 12px;
     border: 2px solid var(--border);
     background: #fff;
-    font-size: 16px;
+    font-size: 15px;
     font-weight: 800;
     color: var(--text);
     cursor: pointer;
@@ -373,7 +373,7 @@
       </div>
 
       <div class="card-title">
-        <span>1. 打数（スコア）</span>
+        <span>1. 打数</span>
         <span id="curStrokeBadge" style="color:var(--primary);font-weight:900;">未入力</span>
       </div>
       <div class="stepper-row">
@@ -383,7 +383,7 @@
       </div>
 
       <div class="card-title">
-        <span>2. パット数</span>
+        <span>2. パット</span>
         <span id="curPuttBadge" style="color:var(--primary);font-weight:900;">未入力</span>
       </div>
       <div class="stepper-row">
@@ -392,27 +392,27 @@
         <button class="step-adj" onclick="adjustPutts(1)">＋</button>
       </div>
 
-      <div class="card-title">3. 1stパット距離（目標パット）</div>
+      <div class="card-title">3. 1stパット距離</div>
       <div class="btn-grid-3" id="distBtns" style="margin-bottom:14px;">
         <button class="tap-btn" data-val="near" onclick="setField('firstPutt','near')">近 ~2m<span class="sub-txt">目標 1</span></button>
         <button class="tap-btn" data-val="mid" onclick="setField('firstPutt','mid')">中 2-8m<span class="sub-txt">目標 2</span></button>
         <button class="tap-btn" data-val="far" onclick="setField('firstPutt','far')">遠 8m~<span class="sub-txt">目標 3</span></button>
       </div>
 
-      <div class="card-title">4. ティーショット（DR評価）</div>
+      <div class="card-title">4. ティーショット</div>
       <div class="btn-grid-3" id="teeBtns" style="margin-bottom:6px;">
-        <button class="tap-btn" data-val="dr_fw" onclick="setField('tee','dr_fw')">DR: FW</button>
-        <button class="tap-btn" data-val="dr_rough" onclick="setField('tee','dr_rough')">DR: ラフ/B</button>
-        <button class="tap-btn warn" data-val="dr_duff" onclick="setField('tee','dr_duff')">DR: チョロ</button>
+        <button class="tap-btn" data-val="dr_fw" onclick="setField('tee','dr_fw')">FW</button>
+        <button class="tap-btn" data-val="dr_rough" onclick="setField('tee','dr_rough')">ラフ・B</button>
+        <button class="tap-btn warn" data-val="dr_duff" onclick="setField('tee','dr_duff')">チョロ</button>
       </div>
       <div class="btn-grid-2" id="teeBtns2">
-        <button class="tap-btn danger" data-val="dr_ob" onclick="setField('tee','dr_ob')">DR: OB/ロスト</button>
-        <button class="tap-btn" data-val="no_dr" onclick="setField('tee','no_dr')">DR不使用<span class="sub-txt">刻み・Par3</span></button>
+        <button class="tap-btn danger" data-val="dr_ob" onclick="setField('tee','dr_ob')">OB</button>
+        <button class="tap-btn" data-val="no_dr" onclick="setField('tee','no_dr')">DR不使用</button>
       </div>
 
       <div class="nav-actions">
         <button class="action-btn btn-undo" onclick="undoLast()">1つ戻る</button>
-        <button class="action-btn btn-next" onclick="nextHole()">次のホールへ →</button>
+        <button class="action-btn btn-next" onclick="nextHole()">次のホール →</button>
       </div>
     </div>
   </section>
@@ -705,7 +705,6 @@ function renderInput() {
     document.getElementById(`par${p}Btn`).classList.toggle("active", h.par === p);
   });
 
-  // Compact 5 stroke buttons: Par-1 to Par+3
   const sWrap = document.getElementById("strokeBtns");
   sWrap.innerHTML = "";
   const minS = Math.max(1, h.par - 1);
@@ -721,7 +720,6 @@ function renderInput() {
   }
   document.getElementById("curStrokeBadge").textContent = h.strokes !== null ? `${h.strokes}打` : "未入力";
 
-  // Compact 4 putt buttons: 1, 2, 3, 4
   const pWrap = document.getElementById("puttBtns");
   pWrap.innerHTML = "";
   [1, 2, 3, 4].forEach(p => {
