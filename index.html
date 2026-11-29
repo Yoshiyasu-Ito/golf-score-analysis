@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Golf Score & Analytics v2.0</title>
+<title>Golf Score & Analytics v3.0</title>
 <style>
   :root {
     --bg: #f4f6f8;
@@ -18,14 +18,21 @@
     --warn: #d97706;
     --border: #d1d5db;
   }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
   body {
     margin: 0;
     font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
     background: var(--bg);
     color: var(--text);
     padding-bottom: 76px;
+    user-select: none;
   }
+  input, textarea, select { user-select: auto; }
+
   header {
     background: var(--primary);
     color: #fff;
@@ -72,14 +79,13 @@
   .sum-item .val { font-size: 16px; font-weight: 800; letter-spacing: -0.3px; }
   .sum-item .sub { font-size: 11px; opacity: 0.9; }
 
-  /* Cloud Login Banner */
   .auth-banner {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 8px;
     margin-top: 8px;
-    padding: 8px 10px;
+    padding: 7px 10px;
     border-radius: 8px;
     background: #fef3c7;
     color: #92400e;
@@ -105,6 +111,19 @@
     background: rgba(255,255,255,0.25);
     color: #fff;
   }
+
+  .review-bar {
+    display: none;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    background: #1e293b;
+    color: #fff;
+    padding: 8px 14px;
+    font-size: 12px;
+    font-weight: 800;
+  }
+  .review-bar.active { display: flex; }
 
   main { padding: 12px; max-width: 540px; margin: 0 auto; }
   .section { display: none; }
@@ -133,7 +152,7 @@
     display: grid;
     grid-template-columns: repeat(9, 1fr);
     gap: 4px;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
   }
   .hole-btn {
     padding: 7px 0;
@@ -149,6 +168,15 @@
   .hole-btn.done { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
   .hole-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
   .hole-btn .mini { display: block; font-size: 10px; font-weight: 600; }
+
+  .par-check-bar {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    text-align: right;
+    margin-top: 4px;
+  }
+  .par-check-bar.warn { color: var(--warn); }
 
   .hole-header {
     display: flex;
@@ -169,15 +197,13 @@
   }
   .par-btn.active { background: #1e293b; color: #fff; border-color: #1e293b; }
 
-  /* Streamlined Input Rows */
-  .btn-grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
-  .btn-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .btn-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .btn-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .btn-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 
   .stepper-row {
     display: grid;
-    grid-template-columns: 1fr 48px 48px;
+    grid-template-columns: 1fr 52px 52px;
     gap: 6px;
     margin-bottom: 14px;
   }
@@ -186,12 +212,12 @@
     border-radius: 12px;
     border: 2px solid var(--border);
     background: #f8fafc;
-    font-size: 20px;
+    font-size: 22px;
     font-weight: 900;
     color: #334155;
     cursor: pointer;
   }
-  .step-adj:active { background: #e2e8f0; }
+  .step-adj:active { background: #cbd5e1; }
 
   .tap-btn {
     min-height: 54px;
@@ -207,9 +233,8 @@
     align-items: center;
     justify-content: center;
     padding: 4px 2px;
-    transition: transform 0.05s;
   }
-  .tap-btn:active { transform: scale(0.97); }
+  .tap-btn:active { opacity: 0.8; }
   .tap-btn .sub-txt { font-size: 10px; font-weight: 700; color: var(--muted); margin-top: 2px; }
   .tap-btn.selected {
     background: var(--primary);
@@ -227,17 +252,17 @@
     margin-top: 14px;
   }
   .action-btn {
-    min-height: 54px;
+    min-height: 50px;
     border-radius: 12px;
     border: none;
-    font-size: 16px;
+    font-size: 15px;
     font-weight: 800;
     cursor: pointer;
   }
   .btn-undo { background: #e5e7eb; color: #374151; }
   .btn-next { background: var(--accent); color: #fff; }
 
-  /* Analytics */
+  /* Analytics & Scorecard */
   .stat-row {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
@@ -253,8 +278,25 @@
   .stat-box .v { font-size: 22px; font-weight: 900; margin: 4px 0; }
   .stat-box .d { font-size: 12px; color: #475569; }
 
-  .chart-wrap { position: relative; padding-top: 8px; }
-  svg.dist-svg { width: 100%; height: 190px; overflow: visible; }
+  .sc-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    text-align: center;
+    margin-bottom: 8px;
+  }
+  .sc-table th, .sc-table td {
+    border: 1px solid #e5e7eb;
+    padding: 5px 2px;
+  }
+  .sc-table th { background: #f8fafc; color: #475569; font-weight: 800; }
+  .sc-under { background: #dbeafe; color: #1e40af; font-weight: 900; }
+  .sc-par { background: #ecfdf5; color: #065f46; font-weight: 800; }
+  .sc-bogey { background: #fffbeb; color: #92400e; font-weight: 700; }
+  .sc-over { background: #fef2f2; color: #991b1b; font-weight: 800; }
+
+  .chart-wrap { position: relative; padding-top: 6px; }
+  svg.dist-svg { width: 100%; height: 180px; overflow: visible; }
 
   /* Bottom Nav */
   nav.bottom-nav {
@@ -306,28 +348,49 @@
   .modal-card p { margin: 0 0 12px 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
   .field-inp {
     width: 100%;
-    padding: 11px 12px;
+    padding: 10px 12px;
     border-radius: 8px;
     border: 1px solid var(--border);
-    font-size: 16px;
+    font-size: 15px;
     margin-bottom: 10px;
+    font-family: inherit;
   }
 
   .hist-item {
     border-bottom: 1px solid #e5e7eb;
-    padding: 10px 0;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+    padding: 12px 0;
   }
   .hist-item:last-child { border-bottom: none; }
+  .hist-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .hist-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .mini-btn {
+    padding: 6px 10px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: #f8fafc;
+    font-size: 12px;
+    font-weight: 800;
+    color: #334155;
+    cursor: pointer;
+  }
+  .mini-btn.primary { background: #f0fdfa; border-color: #99f6e4; color: var(--primary); }
+  .mini-btn.danger { background: #fef2f2; border-color: #fecaca; color: var(--danger); }
 </style>
 </head>
 <body>
 
 <header>
   <div class="header-top">
-    <span class="ver-badge">v2.0</span>
+    <span class="ver-badge">v3.0</span>
     <select id="courseSelect" class="course-select" onchange="changeCourse(this.value)"></select>
     <button onclick="addCustomCourse()" style="padding:6px 10px;border-radius:8px;border:none;font-weight:800;font-size:13px;background:#fff;color:var(--primary);">+コース</button>
   </div>
@@ -354,12 +417,18 @@
   </div>
 </header>
 
+<div id="reviewBar" class="review-bar">
+  <span id="reviewBarText">過去ラウンドを閲覧・編集中</span>
+  <button onclick="exitReviewMode()" style="padding:5px 10px;border-radius:6px;border:none;background:#38bdf8;color:#0f172a;font-weight:800;font-size:12px;">現在の入力に戻る</button>
+</div>
+
 <main>
   <!-- TAB 1: INPUT -->
   <section id="tab-input" class="section active">
     <div class="card" style="padding:10px;">
       <div class="hole-grid" id="holeGridOut"></div>
       <div class="hole-grid" id="holeGridIn" style="margin-bottom:0;"></div>
+      <div id="parCheckBar" class="par-check-bar">18H合計 Par 72</div>
     </div>
 
     <div class="card">
@@ -377,7 +446,7 @@
         <span id="curStrokeBadge" style="color:var(--primary);font-weight:900;">未入力</span>
       </div>
       <div class="stepper-row">
-        <div class="btn-grid-5" id="strokeBtns"></div>
+        <div class="btn-grid-4" id="strokeBtns"></div>
         <button class="step-adj" onclick="adjustStrokes(-1)">−</button>
         <button class="step-adj" onclick="adjustStrokes(1)">＋</button>
       </div>
@@ -412,7 +481,17 @@
 
       <div class="nav-actions">
         <button class="action-btn btn-undo" onclick="undoLast()">1つ戻る</button>
-        <button class="action-btn btn-next" onclick="nextHole()">次のホール →</button>
+        <button class="action-btn btn-next" onclick="nextHole()">次のホールへ →</button>
+      </div>
+    </div>
+
+    <div class="card" id="editSaveCard" style="display:none;">
+      <div class="card-title">過去ラウンドの編集保存</div>
+      <input id="editDateInput" class="field-inp" type="date">
+      <textarea id="editMemoInput" class="field-inp" rows="2" placeholder="ラウンドメモ（天気・地面の状態・気づきなど）"></textarea>
+      <div class="btn-grid-2">
+        <button class="action-btn" style="background:var(--primary);color:#fff;" onclick="saveEditedHistory()">変更を保存</button>
+        <button class="action-btn btn-undo" onclick="exitReviewMode()">編集をやめる</button>
       </div>
     </div>
   </section>
@@ -420,57 +499,68 @@
   <!-- TAB 2: ANALYTICS -->
   <section id="tab-analytics" class="section">
     <div class="card">
-      <div class="card-title">打数分布（ヒストグラム &amp; 分布曲線）</div>
+      <div class="card-title">
+        <span id="analyticsTargetTitle">現在のラウンド分析</span>
+        <span id="analyticsTargetDate" style="font-size:11px;"></span>
+      </div>
+      <div id="analyticsMemoBox" style="display:none;background:#f8fafc;border-left:3px solid var(--primary);padding:8px 10px;font-size:12px;color:#334155;margin-bottom:10px;"></div>
+
+      <div class="stat-row" style="margin-bottom:10px;">
+        <div class="stat-box">
+          <div class="k">前半 OUT (1-9H)</div>
+          <div class="v" id="stOutScore">-</div>
+          <div class="d" id="stOutSub">Par差 - / パット -</div>
+        </div>
+        <div class="stat-box">
+          <div class="k">後半 IN (10-18H)</div>
+          <div class="v" id="stInScore">-</div>
+          <div class="d" id="stInSub">Par差 - / パット -</div>
+        </div>
+      </div>
+
+      <div id="scorecardWrap" style="overflow-x:auto;"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">打数分布（ホール数）</div>
       <div class="chart-wrap">
-        <svg id="distSvg" class="dist-svg" viewBox="0 0 360 190"></svg>
+        <svg id="distSvg" class="dist-svg" viewBox="0 0 360 180"></svg>
       </div>
     </div>
 
     <div class="card">
-      <div class="card-title">部門別コンディション</div>
-      <div class="stat-row">
+      <div class="card-title">ショット・パット集計</div>
+      <div class="stat-row" style="margin-bottom:10px;">
         <div class="stat-box">
           <div class="k">DR生存率（OB回避）</div>
           <div class="v" id="stDrSurv">-</div>
           <div class="d" id="stDrSub">DR使用ホール対象</div>
         </div>
         <div class="stat-box">
-          <div class="k">DR前進力スコア</div>
-          <div class="v" id="stDrAdv">-</div>
-          <div class="d" id="stDrAdvSub">FW+2 / ラフ+1 / OB-2</div>
-        </div>
-        <div class="stat-box">
-          <div class="k">1ホール平均パット</div>
+          <div class="k">平均パット（目標差）</div>
           <div class="v" id="stAvgPutt">-</div>
-          <div class="d" id="stTotalPutt">合計 - パット</div>
-        </div>
-        <div class="stat-box">
-          <div class="k">パター決定力（目標差）</div>
-          <div class="v" id="stPuttDiff">-</div>
-          <div class="d" id="stPuttDiffSub">近1 / 中2 / 遠3 基準</div>
+          <div class="d" id="stPuttDiffSub">目標差 -</div>
         </div>
       </div>
-    </div>
-
-    <div class="card">
-      <div class="card-title">1stパット距離別の実績</div>
-      <div id="puttBreakdown" style="font-size:14px;line-height:1.7;"></div>
+      <div id="puttBreakdown" style="font-size:13px;line-height:1.7;border-top:1px solid #e5e7eb;padding-top:8px;"></div>
     </div>
   </section>
 
   <!-- TAB 3: HISTORY -->
   <section id="tab-history" class="section">
     <div class="card">
-      <div class="card-title">ラウンド保存・新規開始</div>
+      <div class="card-title">現在のラウンドを履歴に保存</div>
+      <input id="roundDateInput" class="field-inp" type="date" onchange="updateCurrentMeta()">
+      <textarea id="roundMemoInput" class="field-inp" rows="2" placeholder="メモ（例：晴れ・雨上がりでぬかるみ・後半3パット多め）" oninput="updateCurrentMeta()"></textarea>
       <div class="btn-grid-2">
-        <button class="action-btn" style="background:var(--primary);color:#fff;font-size:15px;" onclick="saveRoundToHistory()">現在のラウンドを保存</button>
-        <button class="action-btn" style="background:#e5e7eb;color:#111827;font-size:15px;" onclick="startNewRound()">新規ラウンド開始</button>
+        <button class="action-btn" style="background:var(--primary);color:#fff;" onclick="saveRoundToHistory()">保存して入力リセット</button>
+        <button class="action-btn btn-undo" onclick="startNewRound()">リセットのみ</button>
       </div>
     </div>
 
     <div class="card">
       <div class="card-title">
-        <span>コース別・過去ラウンド履歴</span>
+        <span>過去ラウンド履歴（タップで分析表示）</span>
         <select id="filterCourse" onchange="renderHistory()" style="font-size:12px;padding:4px;border-radius:6px;">
           <option value="ALL">全コース</option>
         </select>
@@ -480,9 +570,12 @@
     </div>
 
     <div class="card">
-      <div class="card-title">クラウド同期ステータス</div>
-      <p id="syncDetailText" style="font-size:13px;color:#374151;margin:0 0 10px 0;">未ログイン状態です。上部の「ログイン / 登録」からアカウントを作成すると、すべての履歴が自動保存されます。</p>
-      <button class="action-btn" style="width:100%;background:#0284c7;color:#fff;font-size:14px;min-height:46px;" onclick="openAuthModal()">ログイン / アカウント切り替え</button>
+      <div class="card-title">クラウド同期・バックアップ</div>
+      <p id="syncDetailText" style="font-size:12px;color:#374151;margin:0 0 10px 0;line-height:1.5;">未ログイン状態です。ログインすると別端末とも自動同期されます。</p>
+      <div class="btn-grid-2">
+        <button class="action-btn" style="background:var(--accent);color:#fff;font-size:13px;min-height:44px;" onclick="manualPullCloud()">クラウドから再取得</button>
+        <button class="action-btn btn-undo" style="font-size:13px;min-height:44px;" onclick="exportBackupJson()">JSON控え書き出し</button>
+      </div>
     </div>
   </section>
 </main>
@@ -494,8 +587,8 @@
     <input id="authIdInput" class="field-inp" type="text" placeholder="ログインID（例: taro_golf）" autocomplete="username">
     <input id="authPassInput" class="field-inp" type="password" placeholder="パスワード（6文字以上）" autocomplete="current-password">
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px;">
-      <button class="action-btn" style="background:var(--primary);color:#fff;min-height:46px;font-size:15px;" onclick="cloudLogin()">ログイン</button>
-      <button class="action-btn" style="background:var(--accent);color:#fff;min-height:46px;font-size:15px;" onclick="cloudSignup()">新規登録</button>
+      <button class="action-btn" style="background:var(--primary);color:#fff;min-height:46px;" onclick="cloudLogin()">ログイン</button>
+      <button class="action-btn" style="background:var(--accent);color:#fff;min-height:46px;" onclick="cloudSignup()">新規登録</button>
     </div>
     <button class="action-btn btn-undo" style="width:100%;margin-top:8px;min-height:40px;font-size:13px;" onclick="closeAuthModal()">閉じる</button>
   </div>
@@ -503,8 +596,8 @@
 
 <nav class="bottom-nav">
   <button class="nav-tab active" onclick="switchTab('input', this)">スコア入力</button>
-  <button class="nav-tab" onclick="switchTab('analytics', this)">リアルタイム分析</button>
-  <button class="nav-tab" onclick="switchTab('history', this)">履歴・同期</button>
+  <button class="nav-tab" onclick="switchTab('analytics', this)">分析・スコア表</button>
+  <button class="nav-tab" onclick="switchTab('history', this)">履歴・保存</button>
 </nav>
 
 <script>
@@ -523,36 +616,60 @@ const DEFAULT_COURSES = [
   "美濃白川ゴルフ倶楽部"
 ];
 
-const DEFAULT_PARS = [4,4,3,4,5,4,3,4,5, 4,4,3,4,5,4,3,4,5];
-const STORAGE_KEY = "golf_app_v1_state";
+const COURSE_PAR_PRESETS = {
+  "岐阜関カントリー倶楽部": [4,4,3,4,5,4,3,4,5, 4,4,3,4,5,4,3,4,5]
+};
+
+const STORAGE_KEY = "golf_app_v3_state";
+
+function makeBlankHoles(courseName) {
+  const preset = COURSE_PAR_PRESETS[courseName];
+  return Array.from({length: 18}, (_, i) => {
+    const p = preset ? preset[i] : 4;
+    return {
+      hole: i + 1,
+      par: p,
+      strokes: null,
+      putts: null,
+      firstPutt: null,
+      tee: p === 3 ? "no_dr" : null
+    };
+  });
+}
 
 let state = {
   courses: [...DEFAULT_COURSES],
   currentRound: {
-    date: new Date().toISOString().slice(0,10),
+    date: new Date().toISOString().slice(0, 10),
     course: DEFAULT_COURSES[0],
-    holes: Array.from({length:18}, (_,i) => ({
-      hole: i+1,
-      par: DEFAULT_PARS[i],
-      strokes: null,
-      putts: null,
-      firstPutt: null,
-      tee: DEFAULT_PARS[i] === 3 ? "no_dr" : null
-    }))
+    memo: "",
+    holes: makeBlankHoles(DEFAULT_COURSES[0])
   },
   curHoleIdx: 0,
   history: [],
   undoStack: []
 };
 
+let reviewRoundId = null;
+
+function getActiveRound() {
+  if (reviewRoundId !== null) {
+    const found = state.history.find(r => r.id === reviewRoundId);
+    if (found) return found;
+    reviewRoundId = null;
+  }
+  return state.currentRound;
+}
+
 function loadState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("golf_app_v1_state");
     if (raw) {
       const parsed = JSON.parse(raw);
       state = { ...state, ...parsed, undoStack: [] };
+      if (!state.currentRound.memo) state.currentRound.memo = "";
     }
-  } catch(e) {}
+  } catch (e) {}
 }
 
 function saveState() {
@@ -564,13 +681,14 @@ function saveState() {
       history: state.history
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
-  } catch(e) {}
+  } catch (e) {}
 }
 
 function pushUndo() {
   state.undoStack.push(JSON.stringify({
     currentRound: state.currentRound,
-    curHoleIdx: state.curHoleIdx
+    curHoleIdx: state.curHoleIdx,
+    history: state.history
   }));
   if (state.undoStack.length > 30) state.undoStack.shift();
 }
@@ -580,6 +698,7 @@ function undoLast() {
   const prev = JSON.parse(state.undoStack.pop());
   state.currentRound = prev.currentRound;
   state.curHoleIdx = prev.curHoleIdx;
+  if (prev.history) state.history = prev.history;
   saveState();
   renderAll();
 }
@@ -587,35 +706,57 @@ function undoLast() {
 function initCourseSelect() {
   const sel = document.getElementById("courseSelect");
   const filter = document.getElementById("filterCourse");
+  const active = getActiveRound();
   sel.innerHTML = "";
   filter.innerHTML = '<option value="ALL">全コース</option>';
   state.courses.forEach(c => {
     const opt = document.createElement("option");
-    opt.value = c; opt.textContent = c;
-    if (c === state.currentRound.course) opt.selected = true;
+    opt.value = c;
+    opt.textContent = c;
+    if (c === active.course) opt.selected = true;
     sel.appendChild(opt);
 
     const opt2 = document.createElement("option");
-    opt2.value = c; opt2.textContent = c;
+    opt2.value = c;
+    opt2.textContent = c;
     filter.appendChild(opt2);
   });
 }
 
 function changeCourse(val) {
-  state.currentRound.course = val;
+  const active = getActiveRound();
+  active.course = val;
+  if (reviewRoundId === null) {
+    const hasInput = active.holes.some(h => h.strokes !== null);
+    if (!hasInput) {
+      active.holes = makeBlankHoles(val);
+    }
+  }
   saveState();
+  renderAll();
 }
 
 function addCustomCourse() {
-  const name = prompt("追加するゴルフ場名を入力してください");
+  const name = prompt("追加するゴルフ場名を入力してください（標準Par 4で作成されます）");
   if (!name || !name.trim()) return;
   const trimmed = name.trim();
   if (!state.courses.includes(trimmed)) {
     state.courses.unshift(trimmed);
   }
-  state.currentRound.course = trimmed;
+  const active = getActiveRound();
+  active.course = trimmed;
+  if (reviewRoundId === null && !active.holes.some(h => h.strokes !== null)) {
+    active.holes = makeBlankHoles(trimmed);
+  }
   saveState();
   initCourseSelect();
+  renderAll();
+}
+
+function updateCurrentMeta() {
+  state.currentRound.date = document.getElementById("roundDateInput").value || new Date().toISOString().slice(0, 10);
+  state.currentRound.memo = document.getElementById("roundMemoInput").value || "";
+  saveState();
 }
 
 function selectHole(idx) {
@@ -626,7 +767,7 @@ function selectHole(idx) {
 
 function setPar(p) {
   pushUndo();
-  const h = state.currentRound.holes[state.curHoleIdx];
+  const h = getActiveRound().holes[state.curHoleIdx];
   h.par = p;
   if (p === 3 && !h.tee) h.tee = "no_dr";
   saveState();
@@ -635,35 +776,35 @@ function setPar(p) {
 
 function setStrokes(s) {
   pushUndo();
-  const h = state.currentRound.holes[state.curHoleIdx];
+  const h = getActiveRound().holes[state.curHoleIdx];
   h.strokes = Math.max(1, s);
   saveState();
   renderAll();
 }
 
 function adjustStrokes(delta) {
-  const h = state.currentRound.holes[state.curHoleIdx];
+  const h = getActiveRound().holes[state.curHoleIdx];
   const base = h.strokes !== null ? h.strokes : h.par;
   setStrokes(base + delta);
 }
 
 function setPutts(p) {
   pushUndo();
-  const h = state.currentRound.holes[state.curHoleIdx];
+  const h = getActiveRound().holes[state.curHoleIdx];
   h.putts = Math.max(0, p);
   saveState();
   renderAll();
 }
 
 function adjustPutts(delta) {
-  const h = state.currentRound.holes[state.curHoleIdx];
+  const h = getActiveRound().holes[state.curHoleIdx];
   const base = h.putts !== null ? h.putts : 2;
   setPutts(base + delta);
 }
 
 function setField(key, val) {
   pushUndo();
-  const h = state.currentRound.holes[state.curHoleIdx];
+  const h = getActiveRound().holes[state.curHoleIdx];
   h[key] = val;
   saveState();
   renderAll();
@@ -680,35 +821,51 @@ function nextHole() {
 }
 
 function renderHoleGrid() {
+  const active = getActiveRound();
   const outEl = document.getElementById("holeGridOut");
   const inEl = document.getElementById("holeGridIn");
   outEl.innerHTML = "";
   inEl.innerHTML = "";
-  state.currentRound.holes.forEach((h, idx) => {
+  let totalPar = 0;
+
+  active.holes.forEach((h, idx) => {
+    totalPar += h.par;
     const btn = document.createElement("button");
     const isDone = h.strokes !== null;
     btn.className = "hole-btn" + (isDone ? " done" : "") + (idx === state.curHoleIdx ? " active" : "");
-    const scoreTxt = isDone ? `${h.strokes}${h.putts !== null ? '('+h.putts+')' : ''}` : "-";
+    const scoreTxt = isDone ? `${h.strokes}${h.putts !== null ? '(' + h.putts + ')' : ''}` : `P${h.par}`;
     btn.innerHTML = `${h.hole}<span class="mini">${scoreTxt}</span>`;
     btn.onclick = () => selectHole(idx);
     if (idx < 9) outEl.appendChild(btn);
     else inEl.appendChild(btn);
   });
+
+  const checkBar = document.getElementById("parCheckBar");
+  const diff72 = totalPar - 72;
+  if (diff72 === 0) {
+    checkBar.className = "par-check-bar";
+    checkBar.textContent = "18H合計 Par 72（標準一致）";
+  } else {
+    checkBar.className = "par-check-bar warn";
+    checkBar.textContent = `⚠️ 18H合計 Par ${totalPar}（標準72と差 ${diff72 > 0 ? '+' + diff72 : diff72}）`;
+  }
 }
 
 function renderInput() {
   renderHoleGrid();
-  const h = state.currentRound.holes[state.curHoleIdx];
+  const active = getActiveRound();
+  const h = active.holes[state.curHoleIdx];
   document.getElementById("curHoleLabel").textContent = `${h.hole}H`;
 
-  [3,4,5].forEach(p => {
+  [3, 4, 5].forEach(p => {
     document.getElementById(`par${p}Btn`).classList.toggle("active", h.par === p);
   });
 
+  // 4 streamlined stroke buttons: Par-1 to Par+2
   const sWrap = document.getElementById("strokeBtns");
   sWrap.innerHTML = "";
   const minS = Math.max(1, h.par - 1);
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 4; i++) {
     const val = minS + i;
     const btn = document.createElement("button");
     btn.className = "tap-btn" + (h.strokes === val ? " selected" : "");
@@ -720,6 +877,7 @@ function renderInput() {
   }
   document.getElementById("curStrokeBadge").textContent = h.strokes !== null ? `${h.strokes}打` : "未入力";
 
+  // 4 putt buttons: 1, 2, 3, 4
   const pWrap = document.getElementById("puttBtns");
   pWrap.innerHTML = "";
   [1, 2, 3, 4].forEach(p => {
@@ -738,13 +896,40 @@ function renderInput() {
   document.querySelectorAll("#teeBtns .tap-btn, #teeBtns2 .tap-btn").forEach(b => {
     b.classList.toggle("selected", b.dataset.val === h.tee);
   });
+
+  // Review / Edit mode banner
+  const revBar = document.getElementById("reviewBar");
+  const editCard = document.getElementById("editSaveCard");
+  if (reviewRoundId !== null) {
+    revBar.classList.add("active");
+    document.getElementById("reviewBarText").textContent = `過去履歴を表示中: ${active.date} ${active.course}`;
+    editCard.style.display = "block";
+    document.getElementById("editDateInput").value = active.date || "";
+    document.getElementById("editMemoInput").value = active.memo || "";
+  } else {
+    revBar.classList.remove("active");
+    editCard.style.display = "none";
+  }
+}
+
+function calcHalf(holesSlice) {
+  const played = holesSlice.filter(h => h.strokes !== null);
+  const strokes = played.reduce((a, b) => a + b.strokes, 0);
+  const par = played.reduce((a, b) => a + b.par, 0);
+  const putts = played.filter(h => h.putts !== null).reduce((a, b) => a + b.putts, 0);
+  return {
+    count: played.length,
+    strokes,
+    diff: strokes - par,
+    putts
+  };
 }
 
 function calcMetrics(holes) {
   const played = holes.filter(h => h.strokes !== null);
   const n = played.length;
-  const totalStrokes = played.reduce((a,b) => a + b.strokes, 0);
-  const totalPar = played.reduce((a,b) => a + b.par, 0);
+  const totalStrokes = played.reduce((a, b) => a + b.strokes, 0);
+  const totalPar = played.reduce((a, b) => a + b.par, 0);
   const overPar = totalStrokes - totalPar;
 
   let predScore = null, lowScore = null, highScore = null;
@@ -752,20 +937,20 @@ function calcMetrics(holes) {
     const diffs = played.map(h => h.strokes - h.par);
     const meanDiff = overPar / n;
     const variance = diffs.reduce((acc, d) => acc + Math.pow(d - meanDiff, 2), 0) / n;
-    const sd = Math.sqrt(variance);
+    const sd = Math.max(0.8, Math.sqrt(variance));
     const remHoles = holes.filter(h => h.strokes === null);
-    const remPar = remHoles.reduce((a,b) => a + b.par, 0);
+    const remPar = remHoles.reduce((a, b) => a + b.par, 0);
     const remCount = remHoles.length;
 
     const expectedRem = remPar + meanDiff * remCount;
-    const margin = sd * Math.sqrt(remCount);
+    const margin = Math.ceil(sd * Math.sqrt(remCount) * 1.3);
     predScore = Math.round(totalStrokes + expectedRem);
     lowScore = Math.round(totalStrokes + expectedRem - margin);
     highScore = Math.round(totalStrokes + expectedRem + margin);
   }
 
   const puttHoles = played.filter(h => h.putts !== null);
-  const totalPutts = puttHoles.reduce((a,b) => a + b.putts, 0);
+  const totalPutts = puttHoles.reduce((a, b) => a + b.putts, 0);
   const avgPutt = puttHoles.length ? (totalPutts / puttHoles.length) : null;
 
   const targetMap = { near: 1, mid: 2, far: 3 };
@@ -779,10 +964,6 @@ function calcMetrics(holes) {
   const drHoles = played.filter(h => h.tee && h.tee !== "no_dr");
   const drSurvCount = drHoles.filter(h => h.tee !== "dr_ob").length;
   const drSurvRate = drHoles.length ? Math.round((drSurvCount / drHoles.length) * 100) : null;
-  const advMap = { dr_fw: 2, dr_rough: 1, dr_duff: 0, dr_ob: -2 };
-  const drAdvAvg = drHoles.length
-    ? (drHoles.reduce((a,h) => a + (advMap[h.tee] ?? 0), 0) / drHoles.length)
-    : null;
 
   const bins = [0, 0, 0, 0, 0, 0];
   played.forEach(h => {
@@ -796,21 +977,55 @@ function calcMetrics(holes) {
   });
 
   return {
-    n, totalStrokes, predScore, lowScore, highScore,
+    n, totalStrokes, totalPar, overPar,
+    predScore, lowScore, highScore,
     totalPutts, avgPutt, puttDiffAvg,
-    drCount: drHoles.length, drSurvRate, drAdvAvg,
+    drCount: drHoles.length, drSurvRate,
+    outHalf: calcHalf(holes.slice(0, 9)),
+    inHalf: calcHalf(holes.slice(9, 18)),
     bins, played
   };
 }
 
+function renderScorecardTable(holes) {
+  const buildHalfRow = (label, slice, halfData) => {
+    let head = `<tr><th>${label}</th>`;
+    let parRow = `<tr><th>Par</th>`;
+    let scRow = `<tr><th>打数</th>`;
+    let ptRow = `<tr><th>パット</th>`;
+    slice.forEach(h => {
+      head += `<th>${h.hole}</th>`;
+      parRow += `<td>${h.par}</td>`;
+      if (h.strokes !== null) {
+        const diff = h.strokes - h.par;
+        const cls = diff < 0 ? "sc-under" : (diff === 0 ? "sc-par" : (diff === 1 ? "sc-bogey" : "sc-over"));
+        scRow += `<td class="${cls}">${h.strokes}</td>`;
+      } else {
+        scRow += `<td>-</td>`;
+      }
+      ptRow += `<td>${h.putts !== null ? h.putts : "-"}</td>`;
+    });
+    const parSum = slice.reduce((a, b) => a + b.par, 0);
+    head += `<th>計</th></tr>`;
+    parRow += `<td><strong>${parSum}</strong></td></tr>`;
+    scRow += `<td><strong>${halfData.count ? halfData.strokes : "-"}</strong></td></tr>`;
+    ptRow += `<td>${halfData.count ? halfData.putts : "-"}</td></tr>`;
+    return `<table class="sc-table">${head}${parRow}${scRow}${ptRow}</table>`;
+  };
+
+  return buildHalfRow("OUT", holes.slice(0, 9), calcHalf(holes.slice(0, 9))) +
+         buildHalfRow("IN", holes.slice(9, 18), calcHalf(holes.slice(9, 18)));
+}
+
 function renderHeaderAndAnalytics() {
-  const m = calcMetrics(state.currentRound.holes);
+  const active = getActiveRound();
+  const m = calcMetrics(active.holes);
 
   document.getElementById("hdrScore").textContent = m.n ? `${m.totalStrokes}打` : "-";
   document.getElementById("hdrHoles").textContent = `${m.n} / 18H 消化`;
   if (m.predScore !== null) {
-    document.getElementById("hdrPred").textContent = `予測 ${m.predScore}`;
-    document.getElementById("hdrRange").textContent = m.n < 18 ? `${m.lowScore} 〜 ${m.highScore}` : "確定スコア";
+    document.getElementById("hdrPred").textContent = m.n < 18 ? `予測 ${m.predScore}` : `計 ${m.totalStrokes}`;
+    document.getElementById("hdrRange").textContent = m.n < 18 ? `${m.lowScore} 〜 ${m.highScore}` : `Par差 ${m.overPar >= 0 ? '+' + m.overPar : m.overPar}`;
   } else {
     document.getElementById("hdrPred").textContent = "-";
     document.getElementById("hdrRange").textContent = "-";
@@ -823,20 +1038,40 @@ function renderHeaderAndAnalytics() {
     document.getElementById("hdrPuttDiff").textContent = "目標差 -";
   }
 
+  // Analytics tab
+  document.getElementById("analyticsTargetTitle").textContent =
+    reviewRoundId !== null ? `過去ラウンド分析：${active.course}` : `現在のラウンド分析：${active.course}`;
+  document.getElementById("analyticsTargetDate").textContent = active.date || "";
+
+  const memoBox = document.getElementById("analyticsMemoBox");
+  if (active.memo && active.memo.trim()) {
+    memoBox.style.display = "block";
+    memoBox.textContent = `メモ：${active.memo}`;
+  } else {
+    memoBox.style.display = "none";
+  }
+
+  document.getElementById("stOutScore").textContent = m.outHalf.count ? `${m.outHalf.strokes}打` : "-";
+  document.getElementById("stOutSub").textContent = m.outHalf.count
+    ? `Par差 ${m.outHalf.diff >= 0 ? '+' + m.outHalf.diff : m.outHalf.diff} / パット ${m.outHalf.putts}`
+    : "未入力";
+
+  document.getElementById("stInScore").textContent = m.inHalf.count ? `${m.inHalf.strokes}打` : "-";
+  document.getElementById("stInSub").textContent = m.inHalf.count
+    ? `Par差 ${m.inHalf.diff >= 0 ? '+' + m.inHalf.diff : m.inHalf.diff} / パット ${m.inHalf.putts}`
+    : "未入力";
+
+  document.getElementById("scorecardWrap").innerHTML = renderScorecardTable(active.holes);
+
   document.getElementById("stDrSurv").textContent = m.drSurvRate !== null ? `${m.drSurvRate}%` : "-";
-  document.getElementById("stDrSub").textContent = `DR使用 ${m.drCount}ホール`;
-  document.getElementById("stDrAdv").textContent = m.drAdvAvg !== null ? `${m.drAdvAvg >= 0 ? '+' : ''}${m.drAdvAvg.toFixed(2)}` : "-";
+  document.getElementById("stDrSub").textContent = `DR使用 ${m.drCount}ホール（OB回避）`;
 
-  document.getElementById("stAvgPutt").textContent = m.avgPutt !== null ? m.avgPutt.toFixed(2) : "-";
-  document.getElementById("stTotalPutt").textContent = `合計 ${m.totalPutts} パット`;
-
+  document.getElementById("stAvgPutt").textContent = m.avgPutt !== null ? `${m.avgPutt.toFixed(2)}` : "-";
   if (m.puttDiffAvg !== null) {
     const sign = m.puttDiffAvg > 0 ? "+" : "";
-    document.getElementById("stPuttDiff").textContent = `${sign}${m.puttDiffAvg.toFixed(2)}`;
-    document.getElementById("stPuttDiffSub").textContent = m.puttDiffAvg <= 0 ? "目標より少ない（好調）" : "目標より多い";
+    document.getElementById("stPuttDiffSub").textContent = `計${m.totalPutts}パット / 目標差 ${sign}${m.puttDiffAvg.toFixed(2)}`;
   } else {
-    document.getElementById("stPuttDiff").textContent = "-";
-    document.getElementById("stPuttDiffSub").textContent = "近1 / 中2 / 遠3 基準";
+    document.getElementById("stPuttDiffSub").textContent = `計${m.totalPutts}パット`;
   }
 
   const distLabels = [
@@ -847,21 +1082,21 @@ function renderHeaderAndAnalytics() {
   const bdHtml = distLabels.map(d => {
     const sub = m.played.filter(h => h.firstPutt === d.key && h.putts !== null);
     if (!sub.length) return `<div>${d.name}: データなし</div>`;
-    const avg = (sub.reduce((a,b) => a + b.putts, 0) / sub.length).toFixed(2);
+    const avg = (sub.reduce((a, b) => a + b.putts, 0) / sub.length).toFixed(2);
     return `<div><strong>${d.name}</strong>：${sub.length}回 / 平均 <strong>${avg}</strong> パット</div>`;
   }).join("");
   document.getElementById("puttBreakdown").innerHTML = bdHtml;
 
-  renderDistChart(m.bins, m.n);
+  renderDistChart(m.bins);
 }
 
-function renderDistChart(bins, totalN) {
+function renderDistChart(bins) {
   const svg = document.getElementById("distSvg");
   const labels = ["バーディ以下", "パー", "ボギー", "ダボ", "トリ", "+4以上"];
   const colors = ["#0284c7", "#0f766e", "#65a30d", "#d97706", "#ea580c", "#dc2626"];
   const maxVal = Math.max(4, ...bins);
-  const w = 360, h = 190;
-  const padL = 24, padR = 12, padT = 20, padB = 34;
+  const w = 360, h = 180;
+  const padL = 24, padR = 12, padT = 20, padB = 32;
   const plotW = w - padL - padR;
   const plotH = h - padT - padB;
   const step = plotW / labels.length;
@@ -870,39 +1105,24 @@ function renderDistChart(bins, totalN) {
   let out = "";
   for (let g = 0; g <= maxVal; g += Math.ceil(maxVal / 4)) {
     const y = padT + plotH - (g / maxVal) * plotH;
-    out += `<line x1="${padL}" y1="${y}" x2="${w-padR}" y2="${y}" stroke="#e5e7eb" stroke-width="1"/>`;
-    out += `<text x="${padL-4}" y="${y+4}" font-size="10" fill="#9ca3af" text-anchor="end">${g}</text>`;
+    out += `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#e5e7eb" stroke-width="1"/>`;
+    out += `<text x="${padL - 4}" y="${y + 4}" font-size="10" fill="#9ca3af" text-anchor="end">${g}</text>`;
   }
 
-  const pts = [];
   bins.forEach((cnt, i) => {
     const cx = padL + step * i + step / 2;
     const barH = (cnt / maxVal) * plotH;
     const y = padT + plotH - barH;
-    pts.push({ x: cx, y });
 
     if (cnt > 0) {
-      out += `<rect x="${cx - barW/2}" y="${y}" width="${barW}" height="${barH}" rx="4" fill="${colors[i]}" opacity="0.85"/>`;
+      out += `<rect x="${cx - barW / 2}" y="${y}" width="${barW}" height="${barH}" rx="4" fill="${colors[i]}" opacity="0.9"/>`;
       out += `<text x="${cx}" y="${y - 5}" font-size="12" font-weight="800" fill="#111827" text-anchor="middle">${cnt}</text>`;
     } else {
-      out += `<rect x="${cx - barW/2}" y="${padT + plotH - 4}" width="${barW}" height="4" rx="2" fill="none" stroke="#cbd5e1" stroke-dasharray="3,2"/>`;
+      out += `<rect x="${cx - barW / 2}" y="${padT + plotH - 4}" width="${barW}" height="4" rx="2" fill="none" stroke="#cbd5e1" stroke-dasharray="3,2"/>`;
       out += `<text x="${cx}" y="${padT + plotH - 8}" font-size="10" fill="#9ca3af" text-anchor="middle">0</text>`;
     }
     out += `<text x="${cx}" y="${h - 10}" font-size="10" font-weight="700" fill="#374151" text-anchor="middle">${labels[i]}</text>`;
   });
-
-  if (totalN > 0 && pts.length > 1) {
-    let d = `M ${pts[0].x} ${pts[0].y}`;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const p0 = pts[i], p1 = pts[i+1];
-      const mx = (p0.x + p1.x) / 2;
-      d += ` C ${mx} ${p0.y}, ${mx} ${p1.y}, ${p1.x} ${p1.y}`;
-    }
-    out += `<path d="${d}" fill="none" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round"/>`;
-    pts.forEach(p => {
-      out += `<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="#1e293b"/>`;
-    });
-  }
 
   svg.innerHTML = out;
 }
@@ -913,42 +1133,109 @@ function saveRoundToHistory() {
     alert("スコアが1ホールも入力されていません。");
     return;
   }
+  const dateVal = document.getElementById("roundDateInput").value || state.currentRound.date;
+  const memoVal = document.getElementById("roundMemoInput").value || "";
   const entry = {
     id: Date.now(),
-    date: state.currentRound.date,
+    date: dateVal,
     course: state.currentRound.course,
+    memo: memoVal,
     holesPlayed: m.n,
     totalStrokes: m.totalStrokes,
     totalPutts: m.totalPutts,
+    outStrokes: m.outHalf.strokes,
+    inStrokes: m.inHalf.strokes,
     holes: JSON.parse(JSON.stringify(state.currentRound.holes))
   };
   state.history.unshift(entry);
+
+  // Auto reset current round after saving
+  const keepCourse = state.currentRound.course;
+  state.currentRound = {
+    date: new Date().toISOString().slice(0, 10),
+    course: keepCourse,
+    memo: "",
+    holes: makeBlankHoles(keepCourse)
+  };
+  state.curHoleIdx = 0;
+  state.undoStack = [];
+  reviewRoundId = entry.id;
+
   saveState();
-  renderHistory();
-  alert(`${entry.course}（${entry.totalStrokes}打）を保存しました！`);
+  initCourseSelect();
+  renderAll();
+  alert(`${entry.course}（${entry.totalStrokes}打）を保存し、入力欄をリセットしました。`);
+  switchTab('analytics', document.querySelectorAll('.nav-tab')[1]);
 }
 
 function startNewRound() {
   if (!confirm("現在の入力をリセットして新しいラウンドを開始しますか？")) return;
+  const keepCourse = state.currentRound.course;
   state.currentRound = {
-    date: new Date().toISOString().slice(0,10),
-    course: state.currentRound.course,
-    holes: Array.from({length:18}, (_,i) => ({
-      hole: i+1,
-      par: DEFAULT_PARS[i],
-      strokes: null,
-      putts: null,
-      firstPutt: null,
-      tee: DEFAULT_PARS[i] === 3 ? "no_dr" : null
-    }))
+    date: new Date().toISOString().slice(0, 10),
+    course: keepCourse,
+    memo: "",
+    holes: makeBlankHoles(keepCourse)
   };
   state.curHoleIdx = 0;
   state.undoStack = [];
+  reviewRoundId = null;
   saveState();
+  initCourseSelect();
+  renderAll();
+}
+
+function openHistoryRound(id, mode) {
+  const found = state.history.find(r => r.id === id);
+  if (!found) return;
+  reviewRoundId = id;
+  state.curHoleIdx = 0;
+  initCourseSelect();
+  renderAll();
+  if (mode === "edit") {
+    switchTab('input', document.querySelectorAll('.nav-tab')[0]);
+  } else {
+    switchTab('analytics', document.querySelectorAll('.nav-tab')[1]);
+  }
+}
+
+function saveEditedHistory() {
+  if (reviewRoundId === null) return;
+  const found = state.history.find(r => r.id === reviewRoundId);
+  if (!found) return;
+  found.date = document.getElementById("editDateInput").value || found.date;
+  found.memo = document.getElementById("editMemoInput").value || "";
+  const m = calcMetrics(found.holes);
+  found.holesPlayed = m.n;
+  found.totalStrokes = m.totalStrokes;
+  found.totalPutts = m.totalPutts;
+  found.outStrokes = m.outHalf.strokes;
+  found.inStrokes = m.inHalf.strokes;
+  saveState();
+  renderAll();
+  alert("履歴の変更を保存しました。");
+}
+
+function deleteHistoryRound(id) {
+  if (!confirm("このラウンド履歴を削除しますか？")) return;
+  state.history = state.history.filter(r => r.id !== id);
+  if (reviewRoundId === id) reviewRoundId = null;
+  saveState();
+  initCourseSelect();
+  renderAll();
+}
+
+function exitReviewMode() {
+  reviewRoundId = null;
+  state.curHoleIdx = 0;
+  initCourseSelect();
   renderAll();
 }
 
 function renderHistory() {
+  document.getElementById("roundDateInput").value = state.currentRound.date || new Date().toISOString().slice(0, 10);
+  document.getElementById("roundMemoInput").value = state.currentRound.memo || "";
+
   const filter = document.getElementById("filterCourse").value;
   const list = filter === "ALL"
     ? state.history
@@ -958,8 +1245,9 @@ function renderHistory() {
   if (list.length) {
     const fullRounds = list.filter(r => r.holesPlayed === 18);
     if (fullRounds.length) {
-      const avg = (fullRounds.reduce((a,b) => a + b.totalStrokes, 0) / fullRounds.length).toFixed(1);
-      sumEl.textContent = `対象 ${list.length}件（18H完走 ${fullRounds.length}回 / 平均 ${avg}打）`;
+      const avg = (fullRounds.reduce((a, b) => a + b.totalStrokes, 0) / fullRounds.length).toFixed(1);
+      const best = Math.min(...fullRounds.map(r => r.totalStrokes));
+      sumEl.textContent = `対象 ${list.length}件（18H完走 ${fullRounds.length}回 / 平均 ${avg}打 / ベスト ${best}打）`;
     } else {
       sumEl.textContent = `対象 ${list.length}件`;
     }
@@ -968,18 +1256,45 @@ function renderHistory() {
   }
 
   const container = document.getElementById("historyList");
-  container.innerHTML = list.map(r => `
-    <div class="hist-item">
-      <div>
-        <div style="font-weight:800;font-size:14px;">${r.course}</div>
-        <div style="font-size:12px;color:#6b7280;">${r.date} / ${r.holesPlayed}H消化</div>
+  container.innerHTML = list.map(r => {
+    const outTxt = r.outStrokes ? `OUT ${r.outStrokes}` : "";
+    const inTxt = r.inStrokes ? ` / IN ${r.inStrokes}` : "";
+    const memoHtml = r.memo ? `<div style="font-size:11px;color:#475569;margin-top:3px;">📝 ${r.memo}</div>` : "";
+    return `
+      <div class="hist-item">
+        <div class="hist-top">
+          <div>
+            <div style="font-weight:800;font-size:14px;">${r.course}</div>
+            <div style="font-size:12px;color:#6b7280;">${r.date} / ${r.holesPlayed}H (${outTxt}${inTxt})</div>
+            ${memoHtml}
+          </div>
+          <div style="text-align:right;">
+            <div style="font-weight:900;font-size:18px;color:var(--primary);">${r.totalStrokes}打</div>
+            <div style="font-size:12px;color:#6b7280;">(${r.totalPutts}パット)</div>
+          </div>
+        </div>
+        <div class="hist-actions">
+          <button class="mini-btn primary" onclick="openHistoryRound(${r.id}, 'analytics')">分析を見る</button>
+          <button class="mini-btn" onclick="openHistoryRound(${r.id}, 'edit')">スコア編集</button>
+          <button class="mini-btn danger" onclick="deleteHistoryRound(${r.id})">削除</button>
+        </div>
       </div>
-      <div style="text-align:right;">
-        <div style="font-weight:900;font-size:18px;color:var(--primary);">${r.totalStrokes}打</div>
-        <div style="font-size:12px;color:#6b7280;">(${r.totalPutts}パット)</div>
-      </div>
-    </div>
-  `).join("");
+    `;
+  }).join("");
+}
+
+function exportBackupJson() {
+  const blob = new Blob([JSON.stringify({
+    courses: state.courses,
+    currentRound: state.currentRound,
+    history: state.history
+  }, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `golf_score_backup_${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 function switchTab(name, btnEl) {
@@ -1032,9 +1347,10 @@ renderAll();
   const auth = getAuth(app);
   const db = getFirestore(app);
   let currentUser = null;
+  let lastSyncError = "";
 
   function idToEmail(rawId) {
-    const clean = (rawId || "").trim().toLowerCase().replace(/[^a-z0-9._-]/g, "");
+    const clean = (rawId || "").trim().toLowerCase().replace(/[^a-z0-9._@-]/g, "");
     if (!clean) return null;
     return clean.includes("@") ? clean : `${clean}@golf-score-analysis.local`;
   }
@@ -1079,6 +1395,13 @@ renderAll();
     await signOut(auth);
   };
 
+  function updateSyncStatusUI(msg, isErr = false) {
+    const detailEl = document.getElementById("syncDetailText");
+    if (!detailEl) return;
+    detailEl.textContent = msg;
+    detailEl.style.color = isErr ? "#dc2626" : "#374151";
+  }
+
   window.syncToCloud = async function() {
     if (!currentUser) return;
     try {
@@ -1089,9 +1412,42 @@ renderAll();
         curHoleIdx: state.curHoleIdx,
         history: state.history,
         updatedAt: new Date().toISOString()
-      }, { merge: true });
+      });
+      lastSyncError = "";
+      const displayId = (currentUser.email || "").replace("@golf-score-analysis.local", "");
+      updateSyncStatusUI(`同期完了（${new Date().toLocaleTimeString()}）：ID「${displayId}」のクラウドに保存済みです。`);
     } catch (e) {
-      console.error("Cloud sync error:", e);
+      lastSyncError = e.message;
+      updateSyncStatusUI(`⚠️ クラウド保存エラー: ${e.message}`, true);
+    }
+  };
+
+  window.manualPullCloud = async function() {
+    if (!currentUser) {
+      openAuthModal();
+      return;
+    }
+    try {
+      const ref = doc(db, "users", currentUser.uid);
+      const snap = await getDoc(ref);
+      if (snap.exists()) {
+        const cloudData = snap.data();
+        if (Array.isArray(cloudData.courses)) state.courses = cloudData.courses;
+        if (cloudData.currentRound) state.currentRound = cloudData.currentRound;
+        if (typeof cloudData.curHoleIdx === "number") state.curHoleIdx = cloudData.curHoleIdx;
+        if (Array.isArray(cloudData.history)) state.history = cloudData.history;
+        if (origSaveState) origSaveState();
+        initCourseSelect();
+        renderAll();
+        updateSyncStatusUI(`クラウドから最新データを読み込みました（履歴 ${state.history.length}件）。`);
+        alert(`クラウドからデータを読み込みました（履歴 ${state.history.length}件）。`);
+      } else {
+        await window.syncToCloud();
+        alert("クラウドに初回データを登録しました。");
+      }
+    } catch (e) {
+      updateSyncStatusUI(`⚠️ クラウド読込エラー: ${e.message}`, true);
+      alert("読込エラー: " + e.message);
     }
   };
 
@@ -1106,47 +1462,39 @@ renderAll();
     const banner = document.getElementById("authBanner");
     const statusEl = document.getElementById("authStatusText");
     const actionBtn = document.getElementById("authActionBtn");
-    const detailEl = document.getElementById("syncDetailText");
 
     if (user) {
       const displayId = (user.email || "").replace("@golf-score-analysis.local", "");
       banner.classList.add("connected");
-      statusEl.textContent = `☁️ クラウド同期中: ${displayId}`;
+      statusEl.textContent = `☁️ 同期中: ${displayId}`;
       actionBtn.textContent = "ログアウト";
       actionBtn.onclick = window.cloudLogout;
-      if (detailEl) detailEl.textContent = `ログイン中ID「${displayId}」のサーバー領域に自動保存されています。`;
 
       try {
         const ref = doc(db, "users", user.uid);
         const snap = await getDoc(ref);
         if (snap.exists()) {
           const cloudData = snap.data();
-          const hasLocalHistory = Array.isArray(state.history) && state.history.length > 0;
-          const hasCloudHistory = Array.isArray(cloudData.history) && cloudData.history.length > 0;
-
-          if (hasCloudHistory || !hasLocalHistory) {
-            state.courses = cloudData.courses || state.courses;
-            state.currentRound = cloudData.currentRound || state.currentRound;
-            state.curHoleIdx = typeof cloudData.curHoleIdx === "number" ? cloudData.curHoleIdx : state.curHoleIdx;
-            state.history = cloudData.history || state.history;
-            if (origSaveState) origSaveState();
-            initCourseSelect();
-            renderAll();
-          } else {
-            await window.syncToCloud();
-          }
+          if (Array.isArray(cloudData.courses) && cloudData.courses.length) state.courses = cloudData.courses;
+          if (cloudData.currentRound) state.currentRound = cloudData.currentRound;
+          if (typeof cloudData.curHoleIdx === "number") state.curHoleIdx = cloudData.curHoleIdx;
+          if (Array.isArray(cloudData.history)) state.history = cloudData.history;
+          if (origSaveState) origSaveState();
+          initCourseSelect();
+          renderAll();
+          updateSyncStatusUI(`クラウド接続済み（ID: ${displayId} / 履歴 ${state.history.length}件）`);
         } else {
           await window.syncToCloud();
         }
       } catch (e) {
-        console.error("Cloud load error:", e);
+        updateSyncStatusUI(`⚠️ クラウド接続エラー: ${e.message}`, true);
       }
     } else {
       banner.classList.remove("connected");
       statusEl.textContent = "☁️ クラウド未接続（タップしてログイン）";
       actionBtn.textContent = "ログイン / 登録";
       actionBtn.onclick = window.openAuthModal;
-      if (detailEl) detailEl.textContent = "未ログイン状態です。上部の「ログイン / 登録」からアカウントを作成すると、すべての履歴が自動保存されます。";
+      updateSyncStatusUI("未ログイン状態です。ログインすると別端末とも自動同期されます。");
     }
   });
 </script>
