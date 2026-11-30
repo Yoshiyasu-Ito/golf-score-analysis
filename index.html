@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Golf Score & Analytics v3.3</title>
+<title>Golf Score & Analytics v3.4</title>
 <style>
   :root {
     --bg: #f4f6f8;
@@ -152,40 +152,67 @@
     color: #475569;
     font-size: 11px;
     font-weight: 800;
-    padding: 3px 8px;
+    padding: 4px 9px;
     border-radius: 6px;
     cursor: pointer;
   }
   .clear-link:active { background: #e2e8f0; }
 
   /* Hole Selector */
+  .half-row {
+    display: grid;
+    grid-template-columns: 32px 1fr;
+    gap: 4px;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .half-tag {
+    font-size: 10px;
+    font-weight: 900;
+    color: var(--muted);
+    text-align: center;
+  }
   .hole-grid {
     display: grid;
     grid-template-columns: repeat(9, 1fr);
-    gap: 4px;
-    margin-bottom: 6px;
+    gap: 3px;
   }
   .hole-btn {
-    padding: 7px 0;
-    border-radius: 8px;
+    padding: 6px 0;
+    border-radius: 7px;
     border: 1.5px solid var(--border);
     background: #fff;
-    font-weight: 700;
-    font-size: 13px;
+    font-weight: 800;
+    font-size: 11px;
+    color: #4b5563;
     cursor: pointer;
     text-align: center;
     line-height: 1.15;
   }
   .hole-btn.done { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
   .hole-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
-  .hole-btn .mini { display: block; font-size: 10px; font-weight: 600; }
+  .hole-btn .mini {
+    display: block;
+    font-size: 12px;
+    font-weight: 900;
+    margin-top: 2px;
+    color: var(--text);
+  }
+  .hole-btn.done .mini { color: #065f46; }
+  .hole-btn.active .mini { color: #fff; }
+  .hole-btn .mini.unplayed {
+    font-size: 10px;
+    font-weight: 700;
+    color: #9ca3af;
+  }
+  .hole-btn.active .mini.unplayed { color: rgba(255,255,255,0.85); }
 
   .par-check-bar {
     font-size: 11px;
     font-weight: 700;
     color: var(--muted);
     text-align: right;
-    margin-top: 4px;
+    margin-top: 2px;
   }
   .par-check-bar.warn { color: var(--warn); }
 
@@ -193,13 +220,19 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 8px;
     margin-bottom: 14px;
   }
+  .hole-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
   .hole-title { font-size: 24px; font-weight: 900; }
-  .par-group { display: flex; gap: 6px; }
+  .par-group { display: flex; gap: 5px; }
   .par-btn {
-    padding: 9px 13px;
-    font-size: 14px;
+    padding: 8px 11px;
+    font-size: 13px;
     font-weight: 800;
     border-radius: 10px;
     border: 2px solid var(--border);
@@ -208,31 +241,20 @@
   }
   .par-btn.active { background: #1e293b; color: #fff; border-color: #1e293b; }
 
-  /* Stepper with Reset separated on left away from + */
+  /* Large Numeric Stepper */
   .pm-box {
     display: grid;
-    grid-template-columns: 58px 54px 1fr 58px;
-    gap: 6px;
+    grid-template-columns: 74px 1fr 74px;
+    gap: 8px;
     align-items: stretch;
     margin-bottom: 14px;
   }
-  .pm-reset {
-    min-height: 56px;
-    border-radius: 12px;
-    border: 1.5px solid #cbd5e1;
-    background: #f1f5f9;
-    font-size: 11px;
-    font-weight: 800;
-    color: #475569;
-    cursor: pointer;
-  }
-  .pm-reset:active { background: #e2e8f0; }
   .pm-btn {
-    min-height: 56px;
+    min-height: 64px;
     border-radius: 12px;
     border: 2px solid var(--border);
     background: #f8fafc;
-    font-size: 26px;
+    font-size: 28px;
     font-weight: 900;
     color: #1e293b;
     cursor: pointer;
@@ -245,26 +267,26 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    padding: 6px 10px;
+    gap: 10px;
+    padding: 4px 10px;
   }
   .pm-display.filled {
     background: #f0fdfa;
     border-color: var(--primary);
   }
   .pm-main-val {
-    font-size: 26px;
+    font-size: 36px;
     font-weight: 900;
     color: var(--text);
     line-height: 1;
   }
   .pm-display.filled .pm-main-val { color: var(--primary); }
   .pm-side-tag {
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 800;
     color: var(--muted);
-    background: rgba(255,255,255,0.85);
-    padding: 3px 7px;
+    background: rgba(255,255,255,0.9);
+    padding: 3px 8px;
     border-radius: 6px;
   }
 
@@ -349,8 +371,10 @@
   .sc-table th, .sc-table td {
     border: 1px solid #e5e7eb;
     padding: 5px 1px;
-    overflow: hidden;
+    white-space: nowrap;
   }
+  .sc-table th:first-child { width: 38px; font-size: 10px; }
+  .sc-table th:last-child, .sc-table td:last-child { width: 28px; }
   .sc-table th { background: #f8fafc; color: #475569; font-weight: 800; }
   .sc-under { background: #dbeafe; color: #1e40af; font-weight: 900; }
   .sc-par { background: #ecfdf5; color: #065f46; font-weight: 800; }
@@ -452,7 +476,7 @@
 
 <header>
   <div class="header-top">
-    <span class="ver-badge">v3.3</span>
+    <span class="ver-badge">v3.4</span>
     <select id="courseSelect" class="course-select" onchange="changeCourse(this.value)"></select>
     <button onclick="addCustomCourse()" style="padding:6px 10px;border-radius:8px;border:none;font-weight:800;font-size:13px;background:#fff;color:var(--primary);">+コース</button>
   </div>
@@ -488,14 +512,23 @@
   <!-- TAB 1: INPUT -->
   <section id="tab-input" class="section active">
     <div class="card" style="padding:10px;">
-      <div class="hole-grid" id="holeGridOut"></div>
-      <div class="hole-grid" id="holeGridIn" style="margin-bottom:0;"></div>
+      <div class="half-row">
+        <div class="half-tag">OUT</div>
+        <div class="hole-grid" id="holeGridOut"></div>
+      </div>
+      <div class="half-row" style="margin-bottom:4px;">
+        <div class="half-tag">IN</div>
+        <div class="hole-grid" id="holeGridIn"></div>
+      </div>
       <div id="parCheckBar" class="par-check-bar">合計 Par 72</div>
     </div>
 
     <div class="card">
       <div class="hole-header">
-        <div class="hole-title" id="curHoleLabel">1H</div>
+        <div class="hole-title-wrap">
+          <div class="hole-title" id="curHoleLabel">1H</div>
+          <button class="clear-link" onclick="resetCurrentHole()">リセット</button>
+        </div>
         <div class="par-group">
           <button class="par-btn" id="par3Btn" onclick="setPar(3)">Par 3</button>
           <button class="par-btn" id="par4Btn" onclick="setPar(4)">Par 4</button>
@@ -505,7 +538,6 @@
 
       <div class="card-title"><span>打数</span></div>
       <div class="pm-box">
-        <button class="pm-reset" onclick="clearField('strokes')">リセット</button>
         <button class="pm-btn" onclick="adjustStrokes(-1)">−</button>
         <div class="pm-display" id="strokeDisplayBox">
           <div class="pm-main-val" id="strokeMainVal">-</div>
@@ -516,7 +548,6 @@
 
       <div class="card-title"><span>パット</span></div>
       <div class="pm-box">
-        <button class="pm-reset" onclick="clearField('putts')">リセット</button>
         <button class="pm-btn" onclick="adjustPutts(-1)">−</button>
         <div class="pm-display" id="puttDisplayBox">
           <div class="pm-main-val" id="puttMainVal">-</div>
@@ -524,20 +555,14 @@
         <button class="pm-btn" onclick="adjustPutts(1)">＋</button>
       </div>
 
-      <div class="card-title">
-        <span>1stパット距離</span>
-        <button class="clear-link" onclick="clearField('firstPutt')">リセット</button>
-      </div>
+      <div class="card-title"><span>1stパット距離</span></div>
       <div class="btn-grid-3" id="distBtns" style="margin-bottom:14px;">
         <button class="tap-btn" data-val="near" onclick="setField('firstPutt','near')">-2m<span class="sub-txt">目標 1</span></button>
         <button class="tap-btn" data-val="mid" onclick="setField('firstPutt','mid')">2-8m<span class="sub-txt">目標 2</span></button>
         <button class="tap-btn" data-val="far" onclick="setField('firstPutt','far')">8m-<span class="sub-txt">目標 3</span></button>
       </div>
 
-      <div class="card-title">
-        <span>ティーショット</span>
-        <button class="clear-link" onclick="clearField('tee')">リセット</button>
-      </div>
+      <div class="card-title"><span>ティーショット</span></div>
       <div class="btn-grid-3" id="teeBtns" style="margin-bottom:6px;">
         <button class="tap-btn" data-val="dr_fw" onclick="setField('tee','dr_fw')">FW</button>
         <button class="tap-btn" data-val="dr_rough" onclick="setField('tee','dr_rough')">ラフ</button>
@@ -902,10 +927,13 @@ function setField(key, val) {
   renderAll();
 }
 
-function clearField(key) {
+function resetCurrentHole() {
   pushUndo();
   const h = getActiveRound().holes[state.curHoleIdx];
-  h[key] = null;
+  h.strokes = null;
+  h.putts = null;
+  h.firstPutt = null;
+  h.tee = null;
   persistActiveIfNotReview();
   renderAll();
 }
@@ -933,8 +961,11 @@ function renderHoleGrid() {
     const btn = document.createElement("button");
     const isDone = h.strokes !== null;
     btn.className = "hole-btn" + (isDone ? " done" : "") + (idx === state.curHoleIdx ? " active" : "");
-    const scoreTxt = isDone ? `${h.strokes}${h.putts !== null ? '(' + h.putts + ')' : ''}` : `P${h.par}`;
-    btn.innerHTML = `${h.hole}<span class="mini">${scoreTxt}</span>`;
+    if (isDone) {
+      btn.innerHTML = `${h.hole}H<span class="mini">${h.strokes}</span>`;
+    } else {
+      btn.innerHTML = `${h.hole}H<span class="mini unplayed">P${h.par}</span>`;
+    }
     btn.onclick = () => selectHole(idx);
     if (idx < 9) outEl.appendChild(btn);
     else inEl.appendChild(btn);
