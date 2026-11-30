@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Golf Score & Analytics v3.1</title>
+<title>Golf Score & Analytics v3.2</title>
 <style>
   :root {
     --bg: #f4f6f8;
@@ -217,7 +217,7 @@
     margin-bottom: 14px;
   }
   .pm-btn {
-    min-height: 58px;
+    min-height: 56px;
     border-radius: 12px;
     border: 2px solid var(--border);
     background: #f8fafc;
@@ -232,10 +232,10 @@
     border: 2px solid #e2e8f0;
     background: #f8fafc;
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 6px;
+    gap: 10px;
+    padding: 6px 12px;
   }
   .pm-display.filled {
     background: #f0fdfa;
@@ -245,14 +245,16 @@
     font-size: 26px;
     font-weight: 900;
     color: var(--text);
-    line-height: 1.1;
+    line-height: 1;
   }
   .pm-display.filled .pm-main-val { color: var(--primary); }
-  .pm-sub-val {
-    font-size: 11px;
+  .pm-side-tag {
+    font-size: 12px;
     font-weight: 800;
     color: var(--muted);
-    margin-top: 2px;
+    background: rgba(255,255,255,0.8);
+    padding: 3px 7px;
+    border-radius: 6px;
   }
 
   .btn-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -313,7 +315,15 @@
     border-radius: 10px;
     padding: 12px;
   }
-  .stat-box .k { font-size: 12px; font-weight: 700; color: var(--muted); }
+  .stat-box .k {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px;
+  }
   .stat-box .v { font-size: 22px; font-weight: 900; margin: 4px 0; }
   .stat-box .d { font-size: 12px; color: #475569; }
 
@@ -423,24 +433,33 @@
   }
   .mini-btn.primary { background: #f0fdfa; border-color: #99f6e4; color: var(--primary); }
   .mini-btn.danger { background: #fef2f2; border-color: #fecaca; color: var(--danger); }
+  .course-manage-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 0;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 13px;
+  }
 </style>
 </head>
 <body>
 
 <header>
   <div class="header-top">
-    <span class="ver-badge">v3.1</span>
+    <span class="ver-badge">v3.2</span>
     <select id="courseSelect" class="course-select" onchange="changeCourse(this.value)"></select>
     <button onclick="addCustomCourse()" style="padding:6px 10px;border-radius:8px;border:none;font-weight:800;font-size:13px;background:#fff;color:var(--primary);">+コース</button>
   </div>
   <div class="summary-strip">
     <div class="sum-item">
-      <div class="lbl">現在スコア (消化)</div>
+      <div class="lbl">スコア (消化)</div>
       <div class="val" id="hdrScore">-</div>
       <div class="sub" id="hdrHoles">0 / 18H</div>
     </div>
     <div class="sum-item">
-      <div class="lbl">18H予測 (±1打/H)</div>
+      <div class="lbl">18H予測 (±1/H)</div>
       <div class="val" id="hdrPred">-</div>
       <div class="sub" id="hdrRange">-</div>
     </div>
@@ -451,14 +470,14 @@
     </div>
   </div>
   <div id="authBanner" class="auth-banner">
-    <span id="authStatusText">☁️ クラウド未接続（タップしてログイン）</span>
-    <button id="authActionBtn" class="auth-btn" onclick="openAuthModal()">ログイン / 登録</button>
+    <span id="authStatusText">☁️ クラウド未接続</span>
+    <button id="authActionBtn" class="auth-btn" onclick="openAuthModal()">ログイン</button>
   </div>
 </header>
 
 <div id="reviewBar" class="review-bar">
-  <span id="reviewBarText">過去ラウンドを閲覧・編集中</span>
-  <button onclick="exitReviewMode()" style="padding:5px 10px;border-radius:6px;border:none;background:#38bdf8;color:#0f172a;font-weight:800;font-size:12px;">現在の入力に戻る</button>
+  <span id="reviewBarText">過去履歴を表示中</span>
+  <button onclick="exitReviewMode()" style="padding:5px 10px;border-radius:6px;border:none;background:#38bdf8;color:#0f172a;font-weight:800;font-size:12px;">現在の入力へ</button>
 </div>
 
 <main>
@@ -467,7 +486,7 @@
     <div class="card" style="padding:10px;">
       <div class="hole-grid" id="holeGridOut"></div>
       <div class="hole-grid" id="holeGridIn" style="margin-bottom:0;"></div>
-      <div id="parCheckBar" class="par-check-bar">18H合計 Par 72</div>
+      <div id="parCheckBar" class="par-check-bar">合計 Par 72</div>
     </div>
 
     <div class="card">
@@ -481,48 +500,48 @@
       </div>
 
       <div class="card-title">
-        <span>1. 打数</span>
-        <button class="clear-link" onclick="clearField('strokes')">未入力に戻す</button>
+        <span>打数</span>
+        <button class="clear-link" onclick="clearField('strokes')">リセット</button>
       </div>
       <div class="pm-box">
         <button class="pm-btn" onclick="adjustStrokes(-1)">−</button>
         <div class="pm-display" id="strokeDisplayBox">
-          <div class="pm-main-val" id="strokeMainVal">未入力</div>
-          <div class="pm-sub-val" id="strokeSubVal">＋で Par から開始</div>
+          <div class="pm-main-val" id="strokeMainVal">-</div>
+          <div class="pm-side-tag" id="strokeSideTag">Par 4</div>
         </div>
         <button class="pm-btn" onclick="adjustStrokes(1)">＋</button>
       </div>
 
       <div class="card-title">
-        <span>2. パット</span>
-        <button class="clear-link" onclick="clearField('putts')">未入力に戻す</button>
+        <span>パット</span>
+        <button class="clear-link" onclick="clearField('putts')">リセット</button>
       </div>
       <div class="pm-box">
         <button class="pm-btn" onclick="adjustPutts(-1)">−</button>
         <div class="pm-display" id="puttDisplayBox">
-          <div class="pm-main-val" id="puttMainVal">未入力</div>
-          <div class="pm-sub-val" id="puttSubVal">＋で 2パットから開始</div>
+          <div class="pm-main-val" id="puttMainVal">-</div>
+          <div class="pm-side-tag" id="puttSideTag">基準 2</div>
         </div>
         <button class="pm-btn" onclick="adjustPutts(1)">＋</button>
       </div>
 
       <div class="card-title">
-        <span>3. 1stパット距離</span>
-        <button class="clear-link" onclick="clearField('firstPutt')">未入力に戻す</button>
+        <span>1stパット距離</span>
+        <button class="clear-link" onclick="clearField('firstPutt')">リセット</button>
       </div>
       <div class="btn-grid-3" id="distBtns" style="margin-bottom:14px;">
-        <button class="tap-btn" data-val="near" onclick="setField('firstPutt','near')">近 ~2m<span class="sub-txt">目標 1</span></button>
-        <button class="tap-btn" data-val="mid" onclick="setField('firstPutt','mid')">中 2-8m<span class="sub-txt">目標 2</span></button>
-        <button class="tap-btn" data-val="far" onclick="setField('firstPutt','far')">遠 8m~<span class="sub-txt">目標 3</span></button>
+        <button class="tap-btn" data-val="near" onclick="setField('firstPutt','near')">~2m<span class="sub-txt">目標 1</span></button>
+        <button class="tap-btn" data-val="mid" onclick="setField('firstPutt','mid')">2-8m<span class="sub-txt">目標 2</span></button>
+        <button class="tap-btn" data-val="far" onclick="setField('firstPutt','far')">8m~<span class="sub-txt">目標 3</span></button>
       </div>
 
       <div class="card-title">
-        <span>4. ティーショット</span>
-        <button class="clear-link" onclick="clearField('tee')">未入力に戻す</button>
+        <span>ティーショット</span>
+        <button class="clear-link" onclick="clearField('tee')">リセット</button>
       </div>
       <div class="btn-grid-3" id="teeBtns" style="margin-bottom:6px;">
         <button class="tap-btn" data-val="dr_fw" onclick="setField('tee','dr_fw')">FW</button>
-        <button class="tap-btn" data-val="dr_rough" onclick="setField('tee','dr_rough')">ラフ・B</button>
+        <button class="tap-btn" data-val="dr_rough" onclick="setField('tee','dr_rough')">ラフ</button>
         <button class="tap-btn warn" data-val="dr_duff" onclick="setField('tee','dr_duff')">チョロ</button>
       </div>
       <div class="btn-grid-2" id="teeBtns2">
@@ -531,18 +550,18 @@
       </div>
 
       <div class="nav-actions">
-        <button class="action-btn btn-undo" onclick="undoLast()">1つ戻る</button>
-        <button class="action-btn btn-next" onclick="nextHole()">次のホールへ →</button>
+        <button class="action-btn btn-undo" onclick="undoLast()">戻る</button>
+        <button class="action-btn btn-next" onclick="nextHole()">次へ →</button>
       </div>
     </div>
 
     <div class="card" id="editSaveCard" style="display:none;">
-      <div class="card-title">過去ラウンドの編集保存</div>
+      <div class="card-title">履歴の編集</div>
       <input id="editDateInput" class="field-inp" type="date" oninput="updateDraftMeta()">
-      <textarea id="editMemoInput" class="field-inp" rows="2" placeholder="ラウンドメモ（天気・地面の状態・気づきなど）" oninput="updateDraftMeta()"></textarea>
+      <textarea id="editMemoInput" class="field-inp" rows="2" placeholder="メモ" oninput="updateDraftMeta()"></textarea>
       <div class="btn-grid-2">
-        <button class="action-btn" style="background:var(--primary);color:#fff;" onclick="saveEditedHistory()">変更を保存</button>
-        <button class="action-btn btn-undo" onclick="exitReviewMode()">編集をやめる</button>
+        <button class="action-btn" style="background:var(--primary);color:#fff;" onclick="saveEditedHistory()">保存</button>
+        <button class="action-btn btn-undo" onclick="exitReviewMode()">キャンセル</button>
       </div>
     </div>
   </section>
@@ -551,19 +570,19 @@
   <section id="tab-analytics" class="section">
     <div class="card">
       <div class="card-title">
-        <span id="analyticsTargetTitle">現在のラウンド分析</span>
+        <span id="analyticsTargetTitle">分析</span>
         <span id="analyticsTargetDate" style="font-size:11px;"></span>
       </div>
       <div id="analyticsMemoBox" style="display:none;background:#f8fafc;border-left:3px solid var(--primary);padding:8px 10px;font-size:12px;color:#334155;margin-bottom:10px;"></div>
 
       <div class="stat-row" style="margin-bottom:10px;">
         <div class="stat-box">
-          <div class="k">前半 OUT (1-9H)</div>
+          <div class="k">OUT (1-9H)</div>
           <div class="v" id="stOutScore">-</div>
           <div class="d" id="stOutSub">Par差 - / パット -</div>
         </div>
         <div class="stat-box">
-          <div class="k">後半 IN (10-18H)</div>
+          <div class="k">IN (10-18H)</div>
           <div class="v" id="stInScore">-</div>
           <div class="d" id="stInSub">Par差 - / パット -</div>
         </div>
@@ -573,22 +592,25 @@
     </div>
 
     <div class="card">
-      <div class="card-title">打数分布（ホール数）</div>
+      <div class="card-title">打数分布</div>
       <div class="chart-wrap">
         <svg id="distSvg" class="dist-svg" viewBox="0 0 360 180"></svg>
       </div>
     </div>
 
     <div class="card">
-      <div class="card-title">ショット・パット集計</div>
+      <div class="card-title">ティーショット・パット</div>
       <div class="stat-row" style="margin-bottom:10px;">
         <div class="stat-box">
-          <div class="k">DR生存率（OB回避）</div>
+          <div class="k">
+            <span id="stTeeLabel">OB回避率</span>
+            <button class="clear-link" onclick="toggleTeeMetricMode()">切替</button>
+          </div>
           <div class="v" id="stDrSurv">-</div>
-          <div class="d" id="stDrSub">DR使用ホール対象</div>
+          <div class="d" id="stDrSub">-</div>
         </div>
         <div class="stat-box">
-          <div class="k">平均パット（目標差）</div>
+          <div class="k">平均パット</div>
           <div class="v" id="stAvgPutt">-</div>
           <div class="d" id="stPuttDiffSub">目標差 -</div>
         </div>
@@ -600,18 +622,18 @@
   <!-- TAB 3: HISTORY -->
   <section id="tab-history" class="section">
     <div class="card">
-      <div class="card-title">現在のラウンドを履歴に保存</div>
+      <div class="card-title">現在のラウンド</div>
       <input id="roundDateInput" class="field-inp" type="date" onchange="updateCurrentMeta()">
-      <textarea id="roundMemoInput" class="field-inp" rows="2" placeholder="メモ（例：晴れ・雨上がりでぬかるみ・後半3パット多め）" oninput="updateCurrentMeta()"></textarea>
+      <textarea id="roundMemoInput" class="field-inp" rows="2" placeholder="メモ（天気・地面・気づき）" oninput="updateCurrentMeta()"></textarea>
       <div class="btn-grid-2">
-        <button class="action-btn" style="background:var(--primary);color:#fff;" onclick="saveRoundToHistory()">保存して入力リセット</button>
-        <button class="action-btn btn-undo" onclick="startNewRound()">リセットのみ</button>
+        <button class="action-btn" style="background:var(--primary);color:#fff;" onclick="saveRoundToHistory()">保存</button>
+        <button class="action-btn btn-undo" onclick="startNewRound()">リセット</button>
       </div>
     </div>
 
     <div class="card">
       <div class="card-title">
-        <span>過去ラウンド履歴（タップで分析表示）</span>
+        <span>履歴</span>
         <select id="filterCourse" onchange="renderHistory()" style="font-size:12px;padding:4px;border-radius:6px;">
           <option value="ALL">全コース</option>
         </select>
@@ -621,11 +643,21 @@
     </div>
 
     <div class="card">
-      <div class="card-title">クラウド同期・バックアップ</div>
-      <p id="syncDetailText" style="font-size:12px;color:#374151;margin:0 0 10px 0;line-height:1.5;">未ログイン状態です。ログインすると別端末とも自動同期されます。</p>
+      <div class="card-title">
+        <span>コース一覧編集</span>
+        <button class="clear-link" onclick="toggleCourseManage()">開閉</button>
+      </div>
+      <div id="courseManageBox" style="display:none;font-size:12px;">
+        <div id="courseManageList"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">クラウド・控え</div>
+      <p id="syncDetailText" style="font-size:12px;color:#374151;margin:0 0 10px 0;line-height:1.5;">未ログイン</p>
       <div class="btn-grid-2">
-        <button class="action-btn" style="background:var(--accent);color:#fff;font-size:13px;min-height:44px;" onclick="manualPullCloud()">クラウドから再取得</button>
-        <button class="action-btn btn-undo" style="font-size:13px;min-height:44px;" onclick="exportBackupJson()">JSON控え書き出し</button>
+        <button class="action-btn" style="background:var(--accent);color:#fff;font-size:13px;min-height:44px;" onclick="manualPullCloud()">再取得</button>
+        <button class="action-btn btn-undo" style="font-size:13px;min-height:44px;" onclick="exportBackupJson()">JSON控え</button>
       </div>
     </div>
   </section>
@@ -633,9 +665,9 @@
 
 <div id="authModal" class="modal-backdrop">
   <div class="modal-card">
-    <h3>☁️ クラウド保存アカウント</h3>
-    <p>半角英数字のログインIDとパスワード（6文字以上）で、サーバーにスコア履歴を自動保存・同期します。初回は「新規登録」を押してください。</p>
-    <input id="authIdInput" class="field-inp" type="text" placeholder="ログインID（例: taro_golf）" autocomplete="username">
+    <h3>☁️ クラウド同期</h3>
+    <p>半角英数字のIDとパスワード（6文字以上）で同期します。初回は「新規登録」を押してください。</p>
+    <input id="authIdInput" class="field-inp" type="text" placeholder="ログインID" autocomplete="username">
     <input id="authPassInput" class="field-inp" type="password" placeholder="パスワード（6文字以上）" autocomplete="current-password">
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px;">
       <button class="action-btn" style="background:var(--primary);color:#fff;min-height:46px;" onclick="cloudLogin()">ログイン</button>
@@ -646,9 +678,9 @@
 </div>
 
 <nav class="bottom-nav">
-  <button class="nav-tab active" onclick="switchTab('input', this)">スコア入力</button>
-  <button class="nav-tab" onclick="switchTab('analytics', this)">分析・スコア表</button>
-  <button class="nav-tab" onclick="switchTab('history', this)">履歴・保存</button>
+  <button class="nav-tab active" onclick="switchTab('input', this)">入力</button>
+  <button class="nav-tab" onclick="switchTab('analytics', this)">分析</button>
+  <button class="nav-tab" onclick="switchTab('history', this)">履歴</button>
 </nav>
 
 <script>
@@ -690,6 +722,7 @@ function makeBlankHoles(courseName) {
 
 let state = {
   courses: [...DEFAULT_COURSES],
+  teeMetricMode: "survival", // "survival" (OB回避率) | "fw_rough" (FW・ラフ率)
   currentRound: {
     date: new Date().toISOString().slice(0, 10),
     course: DEFAULT_COURSES[0],
@@ -701,7 +734,6 @@ let state = {
   undoStack: []
 };
 
-// Isolated draft copy for reviewing/editing past rounds so canceling never mutates history
 let reviewDraft = null;
 
 function isReviewMode() {
@@ -725,6 +757,7 @@ function loadState() {
       const parsed = JSON.parse(raw);
       state = { ...state, ...parsed, undoStack: [] };
       if (!state.currentRound.memo) state.currentRound.memo = "";
+      if (!state.teeMetricMode) state.teeMetricMode = "survival";
     }
   } catch (e) {}
 }
@@ -733,6 +766,7 @@ function saveState() {
   try {
     const toSave = {
       courses: state.courses,
+      teeMetricMode: state.teeMetricMode,
       currentRound: state.currentRound,
       curHoleIdx: state.curHoleIdx,
       history: state.history
@@ -778,6 +812,51 @@ function initCourseSelect() {
     opt2.textContent = c;
     filter.appendChild(opt2);
   });
+  renderCourseManageList();
+}
+
+function toggleCourseManage() {
+  const box = document.getElementById("courseManageBox");
+  box.style.display = box.style.display === "none" ? "block" : "none";
+}
+
+function renderCourseManageList() {
+  const el = document.getElementById("courseManageList");
+  if (!el) return;
+  el.innerHTML = state.courses.map((c, i) => `
+    <div class="course-manage-row">
+      <span>${c}</span>
+      <div style="display:flex;gap:4px;">
+        <button class="mini-btn" onclick="renameCourse(${i})">改名</button>
+        <button class="mini-btn danger" onclick="removeCourse(${i})">削除</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+function renameCourse(idx) {
+  const oldName = state.courses[idx];
+  const nextName = prompt("新しいコース名を入力", oldName);
+  if (!nextName || !nextName.trim()) return;
+  const trimmed = nextName.trim();
+  state.courses[idx] = trimmed;
+  if (state.currentRound.course === oldName) state.currentRound.course = trimmed;
+  if (reviewDraft && reviewDraft.course === oldName) reviewDraft.course = trimmed;
+  state.history.forEach(r => { if (r.course === oldName) r.course = trimmed; });
+  saveState();
+  initCourseSelect();
+  renderAll();
+}
+
+function removeCourse(idx) {
+  if (state.courses.length <= 1) return alert("コースは1件以上残してください。");
+  const target = state.courses[idx];
+  if (!confirm(`「${target}」をコース一覧から削除しますか？`)) return;
+  state.courses.splice(idx, 1);
+  if (state.currentRound.course === target) state.currentRound.course = state.courses[0];
+  saveState();
+  initCourseSelect();
+  renderAll();
 }
 
 function changeCourse(val) {
@@ -794,7 +873,7 @@ function changeCourse(val) {
 }
 
 function addCustomCourse() {
-  const name = prompt("追加するゴルフ場名を入力してください（標準Par 4で作成されます）");
+  const name = prompt("コース名を入力（標準Par 4）");
   if (!name || !name.trim()) return;
   const trimmed = name.trim();
   if (!state.courses.includes(trimmed)) {
@@ -921,10 +1000,10 @@ function renderHoleGrid() {
   const diff72 = totalPar - 72;
   if (diff72 === 0) {
     checkBar.className = "par-check-bar";
-    checkBar.textContent = "18H合計 Par 72（標準一致）";
+    checkBar.textContent = "合計 Par 72";
   } else {
     checkBar.className = "par-check-bar warn";
-    checkBar.textContent = `⚠️ 18H合計 Par ${totalPar}（標準72と差 ${diff72 > 0 ? '+' + diff72 : diff72}）`;
+    checkBar.textContent = `合計 Par ${totalPar}（72と ${diff72 > 0 ? '+' + diff72 : diff72}）`;
   }
 }
 
@@ -938,34 +1017,32 @@ function renderInput() {
     document.getElementById(`par${p}Btn`).classList.toggle("active", h.par === p);
   });
 
-  // Stroke stepper display
   const sBox = document.getElementById("strokeDisplayBox");
   const sMain = document.getElementById("strokeMainVal");
-  const sSub = document.getElementById("strokeSubVal");
+  const sTag = document.getElementById("strokeSideTag");
   if (h.strokes !== null) {
     sBox.classList.add("filled");
-    sMain.textContent = `${h.strokes}打`;
+    sMain.textContent = `${h.strokes}`;
     const diff = h.strokes - h.par;
     const diffLabel = diff === 0 ? "Par" : (diff > 0 ? `+${diff}` : `${diff}`);
-    sSub.textContent = `Par ${h.par} 基準 (${diffLabel})`;
+    sTag.textContent = `Par ${h.par} (${diffLabel})`;
   } else {
     sBox.classList.remove("filled");
-    sMain.textContent = "未入力";
-    sSub.textContent = `＋で Par ${h.par} から開始`;
+    sMain.textContent = "-";
+    sTag.textContent = `基準 ${h.par}`;
   }
 
-  // Putt stepper display
   const pBox = document.getElementById("puttDisplayBox");
   const pMain = document.getElementById("puttMainVal");
-  const pSub = document.getElementById("puttSubVal");
+  const pTag = document.getElementById("puttSideTag");
   if (h.putts !== null) {
     pBox.classList.add("filled");
-    pMain.textContent = `${h.putts}パット`;
-    pSub.textContent = h.strokes !== null ? `ショット ${Math.max(0, h.strokes - h.putts)}打` : "記録済み";
+    pMain.textContent = `${h.putts}`;
+    pTag.textContent = "入力済";
   } else {
     pBox.classList.remove("filled");
-    pMain.textContent = "未入力";
-    pSub.textContent = "＋で 2パットから開始";
+    pMain.textContent = "-";
+    pTag.textContent = "基準 2";
   }
 
   document.querySelectorAll("#distBtns .tap-btn").forEach(b => {
@@ -976,12 +1053,11 @@ function renderInput() {
     b.classList.toggle("selected", b.dataset.val === h.tee);
   });
 
-  // Review / Edit mode banner
   const revBar = document.getElementById("reviewBar");
   const editCard = document.getElementById("editSaveCard");
   if (isReviewMode()) {
     revBar.classList.add("active");
-    document.getElementById("reviewBarText").textContent = `過去履歴を表示中: ${active.date} ${active.course}`;
+    document.getElementById("reviewBarText").textContent = `過去履歴: ${active.date} ${active.course}`;
     editCard.style.display = "block";
     document.getElementById("editDateInput").value = active.date || "";
     document.getElementById("editMemoInput").value = active.memo || "";
@@ -989,6 +1065,12 @@ function renderInput() {
     revBar.classList.remove("active");
     editCard.style.display = "none";
   }
+}
+
+function toggleTeeMetricMode() {
+  state.teeMetricMode = state.teeMetricMode === "survival" ? "fw_rough" : "survival";
+  saveState();
+  renderHeaderAndAnalytics();
 }
 
 function calcHalf(holesSlice) {
@@ -1040,6 +1122,9 @@ function calcMetrics(holes) {
   const drSurvCount = drHoles.filter(h => h.tee !== "dr_ob").length;
   const drSurvRate = drHoles.length ? Math.round((drSurvCount / drHoles.length) * 100) : null;
 
+  const fwRoughCount = drHoles.filter(h => h.tee === "dr_fw" || h.tee === "dr_rough").length;
+  const fwRoughRate = drHoles.length ? Math.round((fwRoughCount / drHoles.length) * 100) : null;
+
   const bins = [0, 0, 0, 0, 0, 0];
   played.forEach(h => {
     const d = h.strokes - h.par;
@@ -1055,7 +1140,7 @@ function calcMetrics(holes) {
     n, totalStrokes, totalPar, overPar,
     predScore, lowScore, highScore,
     totalPutts, avgPutt, puttDiffAvg,
-    drCount: drHoles.length, drSurvRate,
+    drCount: drHoles.length, drSurvRate, fwRoughRate,
     outHalf: calcHalf(holes.slice(0, 9)),
     inHalf: calcHalf(holes.slice(9, 18)),
     bins, played
@@ -1096,11 +1181,11 @@ function renderHeaderAndAnalytics() {
   const active = getActiveRound();
   const m = calcMetrics(active.holes);
 
-  document.getElementById("hdrScore").textContent = m.n ? `${m.totalStrokes}打` : "-";
-  document.getElementById("hdrHoles").textContent = `${m.n} / 18H 消化`;
+  document.getElementById("hdrScore").textContent = m.n ? `${m.totalStrokes}` : "-";
+  document.getElementById("hdrHoles").textContent = `${m.n} / 18H`;
   if (m.predScore !== null) {
-    document.getElementById("hdrPred").textContent = m.n < 18 ? `ペース ${m.predScore}` : `計 ${m.totalStrokes}`;
-    document.getElementById("hdrRange").textContent = m.n < 18 ? `${m.lowScore} 〜 ${m.highScore}` : `Par差 ${m.overPar >= 0 ? '+' + m.overPar : m.overPar}`;
+    document.getElementById("hdrPred").textContent = m.n < 18 ? `${m.predScore}` : `${m.totalStrokes}`;
+    document.getElementById("hdrRange").textContent = m.n < 18 ? `${m.lowScore} - ${m.highScore}` : `${m.overPar >= 0 ? '+' + m.overPar : m.overPar}`;
   } else {
     document.getElementById("hdrPred").textContent = "-";
     document.getElementById("hdrRange").textContent = "-";
@@ -1113,52 +1198,54 @@ function renderHeaderAndAnalytics() {
     document.getElementById("hdrPuttDiff").textContent = "目標差 -";
   }
 
-  // Analytics tab
   document.getElementById("analyticsTargetTitle").textContent =
-    isReviewMode() ? `過去ラウンド分析：${active.course}` : `現在のラウンド分析：${active.course}`;
+    isReviewMode() ? `過去: ${active.course}` : `現在: ${active.course}`;
   document.getElementById("analyticsTargetDate").textContent = active.date || "";
 
   const memoBox = document.getElementById("analyticsMemoBox");
   if (active.memo && active.memo.trim()) {
     memoBox.style.display = "block";
-    memoBox.textContent = `メモ：${active.memo}`;
+    memoBox.textContent = active.memo;
   } else {
     memoBox.style.display = "none";
   }
 
-  document.getElementById("stOutScore").textContent = m.outHalf.count ? `${m.outHalf.strokes}打` : "-";
+  document.getElementById("stOutScore").textContent = m.outHalf.count ? `${m.outHalf.strokes}` : "-";
   document.getElementById("stOutSub").textContent = m.outHalf.count
     ? `Par差 ${m.outHalf.diff >= 0 ? '+' + m.outHalf.diff : m.outHalf.diff} / パット ${m.outHalf.putts}`
-    : "未入力";
+    : "-";
 
-  document.getElementById("stInScore").textContent = m.inHalf.count ? `${m.inHalf.strokes}打` : "-";
+  document.getElementById("stInScore").textContent = m.inHalf.count ? `${m.inHalf.strokes}` : "-";
   document.getElementById("stInSub").textContent = m.inHalf.count
     ? `Par差 ${m.inHalf.diff >= 0 ? '+' + m.inHalf.diff : m.inHalf.diff} / パット ${m.inHalf.putts}`
-    : "未入力";
+    : "-";
 
   document.getElementById("scorecardWrap").innerHTML = renderScorecardTable(active.holes);
 
-  document.getElementById("stDrSurv").textContent = m.drSurvRate !== null ? `${m.drSurvRate}%` : "-";
-  document.getElementById("stDrSub").textContent = `DR使用 ${m.drCount}ホール（OB回避）`;
+  const isFwRough = state.teeMetricMode === "fw_rough";
+  document.getElementById("stTeeLabel").textContent = isFwRough ? "FW・ラフ率" : "OB回避率";
+  const teeRate = isFwRough ? m.fwRoughRate : m.drSurvRate;
+  document.getElementById("stDrSurv").textContent = teeRate !== null ? `${teeRate}%` : "-";
+  document.getElementById("stDrSub").textContent = `対象 ${m.drCount}H`;
 
   document.getElementById("stAvgPutt").textContent = m.avgPutt !== null ? `${m.avgPutt.toFixed(2)}` : "-";
   if (m.puttDiffAvg !== null) {
     const sign = m.puttDiffAvg > 0 ? "+" : "";
-    document.getElementById("stPuttDiffSub").textContent = `計${m.totalPutts}パット / 目標差 ${sign}${m.puttDiffAvg.toFixed(2)}`;
+    document.getElementById("stPuttDiffSub").textContent = `計 ${m.totalPutts} / 目標差 ${sign}${m.puttDiffAvg.toFixed(2)}`;
   } else {
-    document.getElementById("stPuttDiffSub").textContent = `計${m.totalPutts}パット`;
+    document.getElementById("stPuttDiffSub").textContent = `計 ${m.totalPutts}`;
   }
 
   const distLabels = [
-    { key: "near", name: "近 (~2m) [目標1]" },
-    { key: "mid",  name: "中 (2-8m) [目標2]" },
-    { key: "far",  name: "遠 (8m~) [目標3]" }
+    { key: "near", name: "~2m [目標 1]" },
+    { key: "mid",  name: "2-8m [目標 2]" },
+    { key: "far",  name: "8m~ [目標 3]" }
   ];
   const bdHtml = distLabels.map(d => {
     const sub = m.played.filter(h => h.firstPutt === d.key && h.putts !== null);
-    if (!sub.length) return `<div>${d.name}: データなし</div>`;
+    if (!sub.length) return `<div>${d.name}: -</div>`;
     const avg = (sub.reduce((a, b) => a + b.putts, 0) / sub.length).toFixed(2);
-    return `<div><strong>${d.name}</strong>：${sub.length}回 / 平均 <strong>${avg}</strong> パット</div>`;
+    return `<div><strong>${d.name}</strong>: ${sub.length}回 / 平均 <strong>${avg}</strong></div>`;
   }).join("");
   document.getElementById("puttBreakdown").innerHTML = bdHtml;
 
@@ -1167,7 +1254,7 @@ function renderHeaderAndAnalytics() {
 
 function renderDistChart(bins) {
   const svg = document.getElementById("distSvg");
-  const labels = ["バーディ以下", "パー", "ボギー", "ダボ", "トリ", "+4以上"];
+  const labels = ["アンダー", "Par", "+1", "+2", "+3", "+4~"];
   const colors = ["#0284c7", "#0f766e", "#65a30d", "#d97706", "#ea580c", "#dc2626"];
   const maxVal = Math.max(4, ...bins);
   const w = 360, h = 180;
@@ -1205,7 +1292,7 @@ function renderDistChart(bins) {
 function saveRoundToHistory() {
   const m = calcMetrics(state.currentRound.holes);
   if (m.n === 0) {
-    alert("スコアが1ホールも入力されていません。");
+    alert("未入力です。");
     return;
   }
   const dateVal = document.getElementById("roundDateInput").value || state.currentRound.date;
@@ -1238,12 +1325,11 @@ function saveRoundToHistory() {
   saveState();
   initCourseSelect();
   renderAll();
-  alert(`${entry.course}（${entry.totalStrokes}打）を保存し、入力欄をリセットしました。`);
   switchTab('analytics', document.querySelectorAll('.nav-tab')[1]);
 }
 
 function startNewRound() {
-  if (!confirm("現在の入力をリセットして新しいラウンドを開始しますか？")) return;
+  if (!confirm("入力をリセットしますか？")) return;
   const keepCourse = state.currentRound.course;
   state.currentRound = {
     date: new Date().toISOString().slice(0, 10),
@@ -1262,7 +1348,6 @@ function startNewRound() {
 function openHistoryRound(id, mode) {
   const found = state.history.find(r => r.id === id);
   if (!found) return;
-  // Deep copy into isolated draft so canceling never alters stored history
   reviewDraft = JSON.parse(JSON.stringify(found));
   state.curHoleIdx = 0;
   state.undoStack = [];
@@ -1292,11 +1377,11 @@ function saveEditedHistory() {
   state.history[idx] = JSON.parse(JSON.stringify(reviewDraft));
   saveState();
   renderAll();
-  alert("履歴の変更を保存しました。");
+  alert("保存しました。");
 }
 
 function deleteHistoryRound(id) {
-  if (!confirm("このラウンド履歴を削除しますか？")) return;
+  if (!confirm("削除しますか？")) return;
   state.history = state.history.filter(r => r.id !== id);
   if (reviewDraft && reviewDraft.id === id) reviewDraft = null;
   saveState();
@@ -1305,7 +1390,6 @@ function deleteHistoryRound(id) {
 }
 
 function exitReviewMode() {
-  // Discard reviewDraft completely without touching state.history
   reviewDraft = null;
   state.curHoleIdx = 0;
   state.undoStack = [];
@@ -1328,19 +1412,19 @@ function renderHistory() {
     if (fullRounds.length) {
       const avg = (fullRounds.reduce((a, b) => a + b.totalStrokes, 0) / fullRounds.length).toFixed(1);
       const best = Math.min(...fullRounds.map(r => r.totalStrokes));
-      sumEl.textContent = `対象 ${list.length}件（18H完走 ${fullRounds.length}回 / 平均 ${avg}打 / ベスト ${best}打）`;
+      sumEl.textContent = `${list.length}件（18H ${fullRounds.length}回 / 平均 ${avg} / ベスト ${best}）`;
     } else {
-      sumEl.textContent = `対象 ${list.length}件`;
+      sumEl.textContent = `${list.length}件`;
     }
   } else {
-    sumEl.textContent = "保存された履歴はまだありません";
+    sumEl.textContent = "履歴なし";
   }
 
   const container = document.getElementById("historyList");
   container.innerHTML = list.map(r => {
     const outTxt = r.outStrokes ? `OUT ${r.outStrokes}` : "";
     const inTxt = r.inStrokes ? ` / IN ${r.inStrokes}` : "";
-    const memoHtml = r.memo ? `<div style="font-size:11px;color:#475569;margin-top:3px;">📝 ${r.memo}</div>` : "";
+    const memoHtml = r.memo ? `<div style="font-size:11px;color:#475569;margin-top:3px;">${r.memo}</div>` : "";
     return `
       <div class="hist-item">
         <div class="hist-top">
@@ -1350,13 +1434,13 @@ function renderHistory() {
             ${memoHtml}
           </div>
           <div style="text-align:right;">
-            <div style="font-weight:900;font-size:18px;color:var(--primary);">${r.totalStrokes}打</div>
-            <div style="font-size:12px;color:#6b7280;">(${r.totalPutts}パット)</div>
+            <div style="font-weight:900;font-size:18px;color:var(--primary);">${r.totalStrokes}</div>
+            <div style="font-size:12px;color:#6b7280;">パット ${r.totalPutts}</div>
           </div>
         </div>
         <div class="hist-actions">
-          <button class="mini-btn primary" onclick="openHistoryRound(${r.id}, 'analytics')">分析を見る</button>
-          <button class="mini-btn" onclick="openHistoryRound(${r.id}, 'edit')">スコア編集</button>
+          <button class="mini-btn primary" onclick="openHistoryRound(${r.id}, 'analytics')">分析</button>
+          <button class="mini-btn" onclick="openHistoryRound(${r.id}, 'edit')">編集</button>
           <button class="mini-btn danger" onclick="deleteHistoryRound(${r.id})">削除</button>
         </div>
       </div>
@@ -1447,134 +1531,11 @@ renderAll();
     const rawId = document.getElementById("authIdInput").value;
     const pass = document.getElementById("authPassInput").value;
     const email = idToEmail(rawId);
-    if (!email) return alert("半角英数字でログインIDを入力してください。");
-    if (!pass || pass.length < 6) return alert("パスワードは6文字以上で入力してください。");
+    if (!email) return alert("半角英数字でIDを入力してください。");
+    if (!pass || pass.length < 6) return alert("パスワードは6文字以上にしてください。");
     try {
       await createUserWithEmailAndPassword(auth, email, pass);
       closeAuthModal();
-      alert("アカウントを作成し、クラウド同期を有効にしました！");
+      alert("登録完了！");
     } catch (e) {
       alert("登録エラー: " + e.message);
-    }
-  };
-
-  window.cloudLogin = async function() {
-    const rawId = document.getElementById("authIdInput").value;
-    const pass = document.getElementById("authPassInput").value;
-    const email = idToEmail(rawId);
-    if (!email || !pass) return alert("IDとパスワードを入力してください。");
-    try {
-      await signInWithEmailAndPassword(auth, email, pass);
-      closeAuthModal();
-    } catch (e) {
-      alert("ログインエラー: " + e.message);
-    }
-  };
-
-  window.cloudLogout = async function() {
-    await signOut(auth);
-  };
-
-  function updateSyncStatusUI(msg, isErr = false) {
-    const detailEl = document.getElementById("syncDetailText");
-    if (!detailEl) return;
-    detailEl.textContent = msg;
-    detailEl.style.color = isErr ? "#dc2626" : "#374151";
-  }
-
-  window.syncToCloud = async function() {
-    if (!currentUser) return;
-    try {
-      const ref = doc(db, "users", currentUser.uid);
-      await setDoc(ref, {
-        courses: state.courses,
-        currentRound: state.currentRound,
-        curHoleIdx: state.curHoleIdx,
-        history: state.history,
-        updatedAt: new Date().toISOString()
-      });
-      const displayId = (currentUser.email || "").replace("@golf-score-analysis.local", "");
-      updateSyncStatusUI(`同期完了（${new Date().toLocaleTimeString()}）：ID「${displayId}」のクラウドに保存済みです。`);
-    } catch (e) {
-      updateSyncStatusUI(`⚠️ クラウド保存エラー: ${e.message}`, true);
-    }
-  };
-
-  window.manualPullCloud = async function() {
-    if (!currentUser) {
-      openAuthModal();
-      return;
-    }
-    try {
-      const ref = doc(db, "users", currentUser.uid);
-      const snap = await getDoc(ref);
-      if (snap.exists()) {
-        const cloudData = snap.data();
-        if (Array.isArray(cloudData.courses)) state.courses = cloudData.courses;
-        if (cloudData.currentRound) state.currentRound = cloudData.currentRound;
-        if (typeof cloudData.curHoleIdx === "number") state.curHoleIdx = cloudData.curHoleIdx;
-        if (Array.isArray(cloudData.history)) state.history = cloudData.history;
-        if (origSaveState) origSaveState();
-        initCourseSelect();
-        renderAll();
-        updateSyncStatusUI(`クラウドから最新データを読み込みました（履歴 ${state.history.length}件）。`);
-        alert(`クラウドからデータを読み込みました（履歴 ${state.history.length}件）。`);
-      } else {
-        await window.syncToCloud();
-        alert("クラウドに初回データを登録しました。");
-      }
-    } catch (e) {
-      updateSyncStatusUI(`⚠️ クラウド読込エラー: ${e.message}`, true);
-      alert("読込エラー: " + e.message);
-    }
-  };
-
-  const origSaveState = window.saveState;
-  window.saveState = function() {
-    if (origSaveState) origSaveState();
-    window.syncToCloud();
-  };
-
-  onAuthStateChanged(auth, async (user) => {
-    currentUser = user;
-    const banner = document.getElementById("authBanner");
-    const statusEl = document.getElementById("authStatusText");
-    const actionBtn = document.getElementById("authActionBtn");
-
-    if (user) {
-      const displayId = (user.email || "").replace("@golf-score-analysis.local", "");
-      banner.classList.add("connected");
-      statusEl.textContent = `☁️ 同期中: ${displayId}`;
-      actionBtn.textContent = "ログアウト";
-      actionBtn.onclick = window.cloudLogout;
-
-      try {
-        const ref = doc(db, "users", user.uid);
-        const snap = await getDoc(ref);
-        if (snap.exists()) {
-          const cloudData = snap.data();
-          if (Array.isArray(cloudData.courses) && cloudData.courses.length) state.courses = cloudData.courses;
-          if (cloudData.currentRound) state.currentRound = cloudData.currentRound;
-          if (typeof cloudData.curHoleIdx === "number") state.curHoleIdx = cloudData.curHoleIdx;
-          if (Array.isArray(cloudData.history)) state.history = cloudData.history;
-          if (origSaveState) origSaveState();
-          initCourseSelect();
-          renderAll();
-          updateSyncStatusUI(`クラウド接続済み（ID: ${displayId} / 履歴 ${state.history.length}件）`);
-        } else {
-          await window.syncToCloud();
-        }
-      } catch (e) {
-        updateSyncStatusUI(`⚠️ クラウド接続エラー: ${e.message}`, true);
-      }
-    } else {
-      banner.classList.remove("connected");
-      statusEl.textContent = "☁️ クラウド未接続（タップしてログイン）";
-      actionBtn.textContent = "ログイン / 登録";
-      actionBtn.onclick = window.openAuthModal;
-      updateSyncStatusUI("未ログイン状態です。ログインすると別端末とも自動同期されます。");
-    }
-  });
-</script>
-</body>
-</html>
