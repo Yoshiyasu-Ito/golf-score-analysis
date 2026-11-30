@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Golf Score & Analytics v3.2</title>
+<title>Golf Score & Analytics v3.3</title>
 <style>
   :root {
     --bg: #f4f6f8;
@@ -208,14 +208,25 @@
   }
   .par-btn.active { background: #1e293b; color: #fff; border-color: #1e293b; }
 
-  /* Plus/Minus Display Stepper */
+  /* Stepper with Reset separated on left away from + */
   .pm-box {
     display: grid;
-    grid-template-columns: 76px 1fr 76px;
-    gap: 8px;
+    grid-template-columns: 58px 54px 1fr 58px;
+    gap: 6px;
     align-items: stretch;
     margin-bottom: 14px;
   }
+  .pm-reset {
+    min-height: 56px;
+    border-radius: 12px;
+    border: 1.5px solid #cbd5e1;
+    background: #f1f5f9;
+    font-size: 11px;
+    font-weight: 800;
+    color: #475569;
+    cursor: pointer;
+  }
+  .pm-reset:active { background: #e2e8f0; }
   .pm-btn {
     min-height: 56px;
     border-radius: 12px;
@@ -234,8 +245,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 10px;
-    padding: 6px 12px;
+    gap: 8px;
+    padding: 6px 10px;
   }
   .pm-display.filled {
     background: #f0fdfa;
@@ -252,7 +263,7 @@
     font-size: 12px;
     font-weight: 800;
     color: var(--muted);
-    background: rgba(255,255,255,0.8);
+    background: rgba(255,255,255,0.85);
     padding: 3px 7px;
     border-radius: 6px;
   }
@@ -329,14 +340,16 @@
 
   .sc-table {
     width: 100%;
+    table-layout: fixed;
     border-collapse: collapse;
-    font-size: 12px;
+    font-size: 11px;
     text-align: center;
     margin-bottom: 8px;
   }
   .sc-table th, .sc-table td {
     border: 1px solid #e5e7eb;
-    padding: 5px 2px;
+    padding: 5px 1px;
+    overflow: hidden;
   }
   .sc-table th { background: #f8fafc; color: #475569; font-weight: 800; }
   .sc-under { background: #dbeafe; color: #1e40af; font-weight: 900; }
@@ -433,22 +446,13 @@
   }
   .mini-btn.primary { background: #f0fdfa; border-color: #99f6e4; color: var(--primary); }
   .mini-btn.danger { background: #fef2f2; border-color: #fecaca; color: var(--danger); }
-  .course-manage-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 0;
-    border-bottom: 1px solid #f1f5f9;
-    font-size: 13px;
-  }
 </style>
 </head>
 <body>
 
 <header>
   <div class="header-top">
-    <span class="ver-badge">v3.2</span>
+    <span class="ver-badge">v3.3</span>
     <select id="courseSelect" class="course-select" onchange="changeCourse(this.value)"></select>
     <button onclick="addCustomCourse()" style="padding:6px 10px;border-radius:8px;border:none;font-weight:800;font-size:13px;background:#fff;color:var(--primary);">+コース</button>
   </div>
@@ -499,28 +503,23 @@
         </div>
       </div>
 
-      <div class="card-title">
-        <span>打数</span>
-        <button class="clear-link" onclick="clearField('strokes')">リセット</button>
-      </div>
+      <div class="card-title"><span>打数</span></div>
       <div class="pm-box">
+        <button class="pm-reset" onclick="clearField('strokes')">リセット</button>
         <button class="pm-btn" onclick="adjustStrokes(-1)">−</button>
         <div class="pm-display" id="strokeDisplayBox">
           <div class="pm-main-val" id="strokeMainVal">-</div>
-          <div class="pm-side-tag" id="strokeSideTag">Par 4</div>
+          <div class="pm-side-tag" id="strokeSideTag">E</div>
         </div>
         <button class="pm-btn" onclick="adjustStrokes(1)">＋</button>
       </div>
 
-      <div class="card-title">
-        <span>パット</span>
-        <button class="clear-link" onclick="clearField('putts')">リセット</button>
-      </div>
+      <div class="card-title"><span>パット</span></div>
       <div class="pm-box">
+        <button class="pm-reset" onclick="clearField('putts')">リセット</button>
         <button class="pm-btn" onclick="adjustPutts(-1)">−</button>
         <div class="pm-display" id="puttDisplayBox">
           <div class="pm-main-val" id="puttMainVal">-</div>
-          <div class="pm-side-tag" id="puttSideTag">基準 2</div>
         </div>
         <button class="pm-btn" onclick="adjustPutts(1)">＋</button>
       </div>
@@ -530,9 +529,9 @@
         <button class="clear-link" onclick="clearField('firstPutt')">リセット</button>
       </div>
       <div class="btn-grid-3" id="distBtns" style="margin-bottom:14px;">
-        <button class="tap-btn" data-val="near" onclick="setField('firstPutt','near')">~2m<span class="sub-txt">目標 1</span></button>
+        <button class="tap-btn" data-val="near" onclick="setField('firstPutt','near')">-2m<span class="sub-txt">目標 1</span></button>
         <button class="tap-btn" data-val="mid" onclick="setField('firstPutt','mid')">2-8m<span class="sub-txt">目標 2</span></button>
-        <button class="tap-btn" data-val="far" onclick="setField('firstPutt','far')">8m~<span class="sub-txt">目標 3</span></button>
+        <button class="tap-btn" data-val="far" onclick="setField('firstPutt','far')">8m-<span class="sub-txt">目標 3</span></button>
       </div>
 
       <div class="card-title">
@@ -588,7 +587,7 @@
         </div>
       </div>
 
-      <div id="scorecardWrap" style="overflow-x:auto;"></div>
+      <div id="scorecardWrap"></div>
     </div>
 
     <div class="card">
@@ -640,16 +639,6 @@
       </div>
       <div id="courseSummary" style="font-size:13px;color:#374151;margin-bottom:8px;font-weight:700;"></div>
       <div id="historyList"></div>
-    </div>
-
-    <div class="card">
-      <div class="card-title">
-        <span>コース一覧編集</span>
-        <button class="clear-link" onclick="toggleCourseManage()">開閉</button>
-      </div>
-      <div id="courseManageBox" style="display:none;font-size:12px;">
-        <div id="courseManageList"></div>
-      </div>
     </div>
 
     <div class="card">
@@ -722,7 +711,7 @@ function makeBlankHoles(courseName) {
 
 let state = {
   courses: [...DEFAULT_COURSES],
-  teeMetricMode: "survival", // "survival" (OB回避率) | "fw_rough" (FW・ラフ率)
+  teeMetricMode: "survival",
   currentRound: {
     date: new Date().toISOString().slice(0, 10),
     course: DEFAULT_COURSES[0],
@@ -812,51 +801,6 @@ function initCourseSelect() {
     opt2.textContent = c;
     filter.appendChild(opt2);
   });
-  renderCourseManageList();
-}
-
-function toggleCourseManage() {
-  const box = document.getElementById("courseManageBox");
-  box.style.display = box.style.display === "none" ? "block" : "none";
-}
-
-function renderCourseManageList() {
-  const el = document.getElementById("courseManageList");
-  if (!el) return;
-  el.innerHTML = state.courses.map((c, i) => `
-    <div class="course-manage-row">
-      <span>${c}</span>
-      <div style="display:flex;gap:4px;">
-        <button class="mini-btn" onclick="renameCourse(${i})">改名</button>
-        <button class="mini-btn danger" onclick="removeCourse(${i})">削除</button>
-      </div>
-    </div>
-  `).join("");
-}
-
-function renameCourse(idx) {
-  const oldName = state.courses[idx];
-  const nextName = prompt("新しいコース名を入力", oldName);
-  if (!nextName || !nextName.trim()) return;
-  const trimmed = nextName.trim();
-  state.courses[idx] = trimmed;
-  if (state.currentRound.course === oldName) state.currentRound.course = trimmed;
-  if (reviewDraft && reviewDraft.course === oldName) reviewDraft.course = trimmed;
-  state.history.forEach(r => { if (r.course === oldName) r.course = trimmed; });
-  saveState();
-  initCourseSelect();
-  renderAll();
-}
-
-function removeCourse(idx) {
-  if (state.courses.length <= 1) return alert("コースは1件以上残してください。");
-  const target = state.courses[idx];
-  if (!confirm(`「${target}」をコース一覧から削除しますか？`)) return;
-  state.courses.splice(idx, 1);
-  if (state.currentRound.course === target) state.currentRound.course = state.courses[0];
-  saveState();
-  initCourseSelect();
-  renderAll();
 }
 
 function changeCourse(val) {
@@ -1024,25 +968,21 @@ function renderInput() {
     sBox.classList.add("filled");
     sMain.textContent = `${h.strokes}`;
     const diff = h.strokes - h.par;
-    const diffLabel = diff === 0 ? "Par" : (diff > 0 ? `+${diff}` : `${diff}`);
-    sTag.textContent = `Par ${h.par} (${diffLabel})`;
+    sTag.textContent = diff === 0 ? "E" : (diff > 0 ? `+${diff}` : `${diff}`);
   } else {
     sBox.classList.remove("filled");
     sMain.textContent = "-";
-    sTag.textContent = `基準 ${h.par}`;
+    sTag.textContent = `P${h.par}`;
   }
 
   const pBox = document.getElementById("puttDisplayBox");
   const pMain = document.getElementById("puttMainVal");
-  const pTag = document.getElementById("puttSideTag");
   if (h.putts !== null) {
     pBox.classList.add("filled");
     pMain.textContent = `${h.putts}`;
-    pTag.textContent = "入力済";
   } else {
     pBox.classList.remove("filled");
     pMain.textContent = "-";
-    pTag.textContent = "基準 2";
   }
 
   document.querySelectorAll("#distBtns .tap-btn").forEach(b => {
@@ -1237,9 +1177,9 @@ function renderHeaderAndAnalytics() {
   }
 
   const distLabels = [
-    { key: "near", name: "~2m [目標 1]" },
+    { key: "near", name: "-2m [目標 1]" },
     { key: "mid",  name: "2-8m [目標 2]" },
-    { key: "far",  name: "8m~ [目標 3]" }
+    { key: "far",  name: "8m- [目標 3]" }
   ];
   const bdHtml = distLabels.map(d => {
     const sub = m.played.filter(h => h.firstPutt === d.key && h.putts !== null);
@@ -1254,7 +1194,7 @@ function renderHeaderAndAnalytics() {
 
 function renderDistChart(bins) {
   const svg = document.getElementById("distSvg");
-  const labels = ["アンダー", "Par", "+1", "+2", "+3", "+4~"];
+  const labels = ["アンダー", "Par", "+1", "+2", "+3", "+4-"];
   const colors = ["#0284c7", "#0f766e", "#65a30d", "#d97706", "#ea580c", "#dc2626"];
   const maxVal = Math.max(4, ...bins);
   const w = 360, h = 180;
@@ -1539,3 +1479,129 @@ renderAll();
       alert("登録完了！");
     } catch (e) {
       alert("登録エラー: " + e.message);
+    }
+  };
+
+  window.cloudLogin = async function() {
+    const rawId = document.getElementById("authIdInput").value;
+    const pass = document.getElementById("authPassInput").value;
+    const email = idToEmail(rawId);
+    if (!email || !pass) return alert("IDとパスワードを入力してください。");
+    try {
+      await signInWithEmailAndPassword(auth, email, pass);
+      closeAuthModal();
+    } catch (e) {
+      alert("ログインエラー: " + e.message);
+    }
+  };
+
+  window.cloudLogout = async function() {
+    await signOut(auth);
+  };
+
+  function updateSyncStatusUI(msg, isErr = false) {
+    const detailEl = document.getElementById("syncDetailText");
+    if (!detailEl) return;
+    detailEl.textContent = msg;
+    detailEl.style.color = isErr ? "#dc2626" : "#374151";
+  }
+
+  window.syncToCloud = async function() {
+    if (!currentUser) return;
+    try {
+      const ref = doc(db, "users", currentUser.uid);
+      await setDoc(ref, {
+        courses: state.courses,
+        teeMetricMode: state.teeMetricMode,
+        currentRound: state.currentRound,
+        curHoleIdx: state.curHoleIdx,
+        history: state.history,
+        updatedAt: new Date().toISOString()
+      });
+      const displayId = (currentUser.email || "").replace("@golf-score-analysis.local", "");
+      updateSyncStatusUI(`同期済（${new Date().toLocaleTimeString()}）: ${displayId}`);
+    } catch (e) {
+      updateSyncStatusUI(`保存エラー: ${e.message}`, true);
+    }
+  };
+
+  window.manualPullCloud = async function() {
+    if (!currentUser) {
+      openAuthModal();
+      return;
+    }
+    try {
+      const ref = doc(db, "users", currentUser.uid);
+      const snap = await getDoc(ref);
+      if (snap.exists()) {
+        const cloudData = snap.data();
+        if (Array.isArray(cloudData.courses)) state.courses = cloudData.courses;
+        if (cloudData.teeMetricMode) state.teeMetricMode = cloudData.teeMetricMode;
+        if (cloudData.currentRound) state.currentRound = cloudData.currentRound;
+        if (typeof cloudData.curHoleIdx === "number") state.curHoleIdx = cloudData.curHoleIdx;
+        if (Array.isArray(cloudData.history)) state.history = cloudData.history;
+        if (origSaveState) origSaveState();
+        initCourseSelect();
+        renderAll();
+        updateSyncStatusUI(`最新取得済（${state.history.length}件）`);
+        alert(`再取得完了（${state.history.length}件）`);
+      } else {
+        await window.syncToCloud();
+        alert("初回同期完了");
+      }
+    } catch (e) {
+      updateSyncStatusUI(`読込エラー: ${e.message}`, true);
+      alert("読込エラー: " + e.message);
+    }
+  };
+
+  const origSaveState = window.saveState;
+  window.saveState = function() {
+    if (origSaveState) origSaveState();
+    window.syncToCloud();
+  };
+
+  onAuthStateChanged(auth, async (user) => {
+    currentUser = user;
+    const banner = document.getElementById("authBanner");
+    const statusEl = document.getElementById("authStatusText");
+    const actionBtn = document.getElementById("authActionBtn");
+
+    if (user) {
+      const displayId = (user.email || "").replace("@golf-score-analysis.local", "");
+      banner.classList.add("connected");
+      statusEl.textContent = `☁️ ${displayId}`;
+      actionBtn.textContent = "ログアウト";
+      actionBtn.onclick = window.cloudLogout;
+
+      try {
+        const ref = doc(db, "users", user.uid);
+        const snap = await getDoc(ref);
+        if (snap.exists()) {
+          const cloudData = snap.data();
+          if (Array.isArray(cloudData.courses) && cloudData.courses.length) state.courses = cloudData.courses;
+          if (cloudData.teeMetricMode) state.teeMetricMode = cloudData.teeMetricMode;
+          if (cloudData.currentRound) state.currentRound = cloudData.currentRound;
+          if (typeof cloudData.curHoleIdx === "number") state.curHoleIdx = cloudData.curHoleIdx;
+          if (Array.isArray(cloudData.history)) state.history = cloudData.history;
+          if (origSaveState) origSaveState();
+          initCourseSelect();
+          renderAll();
+          updateSyncStatusUI(`接続済（${displayId} / ${state.history.length}件）`);
+        } else {
+          await window.syncToCloud();
+        }
+      } catch (e) {
+        updateSyncStatusUI(`接続エラー: ${e.message}`, true);
+      }
+    } else {
+      banner.classList.remove("connected");
+      statusEl.textContent = "☁️ 未接続";
+      actionBtn.textContent = "ログイン";
+      actionBtn.onclick = window.openAuthModal;
+      updateSyncStatusUI("未ログイン");
+    }
+  });
+</script>
+</body>
+</html>
