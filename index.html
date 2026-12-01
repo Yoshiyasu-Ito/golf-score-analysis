@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Golf Score & Analytics v3.4</title>
+<title>Golf Score & Analytics v3.5</title>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root {
     --bg: #f4f6f8;
@@ -145,6 +146,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 6px;
   }
   .clear-link {
     background: #f1f5f9;
@@ -155,6 +157,7 @@
     padding: 4px 9px;
     border-radius: 6px;
     cursor: pointer;
+    white-space: nowrap;
   }
   .clear-link:active { background: #e2e8f0; }
 
@@ -250,7 +253,7 @@
     margin-bottom: 14px;
   }
   .pm-btn {
-    min-height: 64px;
+    min-height: 62px;
     border-radius: 12px;
     border: 2px solid var(--border);
     background: #f8fafc;
@@ -294,7 +297,7 @@
   .btn-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 
   .tap-btn {
-    min-height: 52px;
+    min-height: 50px;
     border-radius: 12px;
     border: 2px solid var(--border);
     background: #fff;
@@ -316,8 +319,30 @@
     color: #fff;
   }
   .tap-btn.selected .sub-txt { color: rgba(255,255,255,0.9); }
-  .tap-btn.warn.selected { background: var(--warn); border-color: var(--warn); }
-  .tap-btn.danger.selected { background: var(--danger); border-color: var(--danger); }
+
+  /* Fan Tee Shot SVG */
+  .fan-wrap {
+    width: 100%;
+    max-width: 380px;
+    margin: 0 auto 4px auto;
+  }
+  svg.fan-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    overflow: visible;
+  }
+  .fan-seg {
+    cursor: pointer;
+    transition: opacity 0.12s;
+  }
+  .fan-seg:active { opacity: 0.75; }
+  .fan-lbl {
+    pointer-events: none;
+    font-weight: 900;
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
 
   .nav-actions {
     display: grid;
@@ -342,11 +367,16 @@
     grid-template-columns: repeat(2, 1fr);
     gap: 10px;
   }
+  .stat-row-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
   .stat-box {
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     border-radius: 10px;
-    padding: 12px;
+    padding: 11px;
   }
   .stat-box .k {
     font-size: 12px;
@@ -357,8 +387,8 @@
     align-items: center;
     gap: 4px;
   }
-  .stat-box .v { font-size: 22px; font-weight: 900; margin: 4px 0; }
-  .stat-box .d { font-size: 12px; color: #475569; }
+  .stat-box .v { font-size: 21px; font-weight: 900; margin: 4px 0; }
+  .stat-box .d { font-size: 11px; color: #475569; }
 
   .sc-table {
     width: 100%;
@@ -382,7 +412,8 @@
   .sc-over { background: #fef2f2; color: #991b1b; font-weight: 800; }
 
   .chart-wrap { position: relative; padding-top: 6px; }
-  svg.dist-svg { width: 100%; height: 180px; overflow: visible; }
+  svg.dist-svg { width: 100%; height: 190px; overflow: visible; }
+  svg.trend-svg { width: 100%; height: 165px; overflow: visible; }
 
   /* Bottom Nav */
   nav.bottom-nav {
@@ -418,20 +449,23 @@
     z-index: 60;
     align-items: center;
     justify-content: center;
-    padding: 16px;
+    padding: 14px;
+    overflow-y: auto;
   }
   .modal-backdrop.open { display: flex; }
   .modal-card {
     width: 100%;
-    max-width: 420px;
+    max-width: 440px;
     background: #fff;
     color: var(--text);
     border-radius: 14px;
-    padding: 18px;
+    padding: 16px;
     box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+    max-height: 92vh;
+    overflow-y: auto;
   }
-  .modal-card h3 { margin: 0 0 6px 0; font-size: 18px; }
-  .modal-card p { margin: 0 0 12px 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .modal-card h3 { margin: 0 0 6px 0; font-size: 17px; }
+  .modal-card p { margin: 0 0 10px 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
   .field-inp {
     width: 100%;
     padding: 10px 12px;
@@ -440,6 +474,30 @@
     font-size: 15px;
     margin-bottom: 10px;
     font-family: inherit;
+  }
+
+  .ocr-grid {
+    display: grid;
+    grid-template-columns: repeat(9, 1fr);
+    gap: 3px;
+    margin-bottom: 8px;
+  }
+  .ocr-cell {
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 4px 1px;
+    text-align: center;
+    background: #f8fafc;
+  }
+  .ocr-cell .h { font-size: 10px; font-weight: 800; color: #64748b; }
+  .ocr-cell select, .ocr-cell input {
+    width: 100%;
+    border: none;
+    background: transparent;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 2px 0;
   }
 
   .hist-item {
@@ -457,6 +515,7 @@
     display: flex;
     gap: 6px;
     margin-top: 8px;
+    flex-wrap: wrap;
   }
   .mini-btn {
     padding: 6px 10px;
@@ -476,7 +535,7 @@
 
 <header>
   <div class="header-top">
-    <span class="ver-badge">v3.4</span>
+    <span class="ver-badge">v3.5</span>
     <select id="courseSelect" class="course-select" onchange="changeCourse(this.value)"></select>
     <button onclick="addCustomCourse()" style="padding:6px 10px;border-radius:8px;border:none;font-weight:800;font-size:13px;background:#fff;color:var(--primary);">+コース</button>
   </div>
@@ -562,15 +621,12 @@
         <button class="tap-btn" data-val="far" onclick="setField('firstPutt','far')">8m-<span class="sub-txt">目標 3</span></button>
       </div>
 
-      <div class="card-title"><span>ティーショット</span></div>
-      <div class="btn-grid-3" id="teeBtns" style="margin-bottom:6px;">
-        <button class="tap-btn" data-val="dr_fw" onclick="setField('tee','dr_fw')">FW</button>
-        <button class="tap-btn" data-val="dr_rough" onclick="setField('tee','dr_rough')">ラフ</button>
-        <button class="tap-btn warn" data-val="dr_duff" onclick="setField('tee','dr_duff')">チョロ</button>
+      <div class="card-title">
+        <span>ティーショット</span>
+        <span id="teeSelectedLabel" style="font-size:12px;color:var(--primary);font-weight:900;">未選択</span>
       </div>
-      <div class="btn-grid-2" id="teeBtns2">
-        <button class="tap-btn danger" data-val="dr_ob" onclick="setField('tee','dr_ob')">OB</button>
-        <button class="tap-btn" data-val="no_dr" onclick="setField('tee','no_dr')">DR不使用</button>
+      <div class="fan-wrap">
+        <svg id="fanTeeSvg" class="fan-svg" viewBox="0 0 360 198"></svg>
       </div>
 
       <div class="nav-actions">
@@ -595,7 +651,10 @@
     <div class="card">
       <div class="card-title">
         <span id="analyticsTargetTitle">分析</span>
-        <span id="analyticsTargetDate" style="font-size:11px;"></span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span id="analyticsTargetDate" style="font-size:11px;"></span>
+          <button class="clear-link" style="background:#f0fdfa;border-color:#99f6e4;color:var(--primary);" onclick="shareCurrentAnalysisUrl()">URL共有</button>
+        </div>
       </div>
       <div id="analyticsMemoBox" style="display:none;background:#f8fafc;border-left:3px solid var(--primary);padding:8px 10px;font-size:12px;color:#334155;margin-bottom:10px;"></div>
 
@@ -616,9 +675,30 @@
     </div>
 
     <div class="card">
-      <div class="card-title">打数分布</div>
+      <div class="card-title">Par別 平均スコア</div>
+      <div class="stat-row-3">
+        <div class="stat-box" style="padding:9px;">
+          <div class="k">Par 3</div>
+          <div class="v" id="stPar3Avg" style="font-size:19px;">-</div>
+          <div class="d" id="stPar3Diff">-</div>
+        </div>
+        <div class="stat-box" style="padding:9px;">
+          <div class="k">Par 4</div>
+          <div class="v" id="stPar4Avg" style="font-size:19px;">-</div>
+          <div class="d" id="stPar4Diff">-</div>
+        </div>
+        <div class="stat-box" style="padding:9px;">
+          <div class="k">Par 5</div>
+          <div class="v" id="stPar5Avg" style="font-size:19px;">-</div>
+          <div class="d" id="stPar5Diff">-</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">打数分布（ホール数・割合）</div>
       <div class="chart-wrap">
-        <svg id="distSvg" class="dist-svg" viewBox="0 0 360 180"></svg>
+        <svg id="distSvg" class="dist-svg" viewBox="0 0 360 190"></svg>
       </div>
     </div>
 
@@ -641,12 +721,26 @@
       </div>
       <div id="puttBreakdown" style="font-size:13px;line-height:1.7;border-top:1px solid #e5e7eb;padding-top:8px;"></div>
     </div>
+
+    <div class="card" id="trendCard">
+      <div class="card-title">
+        <span>18H スコア推移</span>
+        <span id="trendCountLbl" style="font-size:11px;"></span>
+      </div>
+      <svg id="trendSvg" class="trend-svg" viewBox="0 0 360 165"></svg>
+    </div>
   </section>
 
   <!-- TAB 3: HISTORY -->
   <section id="tab-history" class="section">
     <div class="card">
-      <div class="card-title">現在のラウンド</div>
+      <div class="card-title">
+        <span>現在のラウンド</span>
+        <label class="clear-link" style="background:#f0fdfa;border-color:#99f6e4;color:var(--primary);">
+          📷 楽天スクショ読込
+          <input type="file" accept="image/*" style="display:none;" onchange="handleOcrFile(event)">
+        </label>
+      </div>
       <input id="roundDateInput" class="field-inp" type="date" onchange="updateCurrentMeta()">
       <textarea id="roundMemoInput" class="field-inp" rows="2" placeholder="メモ（天気・地面・気づき）" oninput="updateCurrentMeta()"></textarea>
       <div class="btn-grid-2">
@@ -677,6 +771,7 @@
   </section>
 </main>
 
+<!-- AUTH MODAL -->
 <div id="authModal" class="modal-backdrop">
   <div class="modal-card">
     <h3>☁️ クラウド同期</h3>
@@ -688,6 +783,27 @@
       <button class="action-btn" style="background:var(--accent);color:#fff;min-height:46px;" onclick="cloudSignup()">新規登録</button>
     </div>
     <button class="action-btn btn-undo" style="width:100%;margin-top:8px;min-height:40px;font-size:13px;" onclick="closeAuthModal()">閉じる</button>
+  </div>
+</div>
+
+<!-- OCR REVIEW MODAL -->
+<div id="ocrModal" class="modal-backdrop">
+  <div class="modal-card">
+    <h3>📷 スクショ読取結果の確認</h3>
+    <p id="ocrStatusMsg">画像を解析中です...</p>
+    <div id="ocrEditorBody" style="display:none;">
+      <input id="ocrCourseInput" class="field-inp" type="text" placeholder="コース名">
+      <input id="ocrDateInput" class="field-inp" type="date">
+      <div style="font-size:11px;font-weight:800;color:#475569;margin-bottom:4px;">OUT (1-9H) 上:Par / 下:打数</div>
+      <div class="ocr-grid" id="ocrGridOut"></div>
+      <div style="font-size:11px;font-weight:800;color:#475569;margin-bottom:4px;">IN (10-18H) 上:Par / 下:打数</div>
+      <div class="ocr-grid" id="ocrGridIn"></div>
+      <div class="btn-grid-2" style="margin-top:10px;">
+        <button class="action-btn" style="background:var(--primary);color:#fff;min-height:44px;" onclick="applyOcrResult()">履歴に保存して分析</button>
+        <button class="action-btn btn-undo" style="min-height:44px;" onclick="closeOcrModal()">閉じる</button>
+      </div>
+    </div>
+    <button id="ocrCancelOnlyBtn" class="action-btn btn-undo" style="width:100%;min-height:40px;font-size:13px;" onclick="closeOcrModal()">閉じる</button>
   </div>
 </div>
 
@@ -719,6 +835,18 @@ const COURSE_PAR_PRESETS = {
 
 const STORAGE_KEY = "golf_app_v3_state";
 
+const TEE_LABELS = {
+  left_ob: "左OB",
+  left_rough: "左ラフ",
+  dr_fw: "FW",
+  right_rough: "右ラフ",
+  right_ob: "右OB",
+  dr_duff: "チョロ",
+  no_dr: "DR不使用",
+  dr_rough: "ラフ",
+  dr_ob: "OB"
+};
+
 function makeBlankHoles(courseName) {
   const preset = COURSE_PAR_PRESETS[courseName];
   return Array.from({length: 18}, (_, i) => {
@@ -749,13 +877,17 @@ let state = {
 };
 
 let reviewDraft = null;
+let sharedViewRound = null;
+let ocrDraftHoles = null;
 
 function isReviewMode() {
-  return reviewDraft !== null;
+  return reviewDraft !== null || sharedViewRound !== null;
 }
 
 function getActiveRound() {
-  return reviewDraft !== null ? reviewDraft : state.currentRound;
+  if (sharedViewRound !== null) return sharedViewRound;
+  if (reviewDraft !== null) return reviewDraft;
+  return state.currentRound;
 }
 
 function persistActiveIfNotReview() {
@@ -814,7 +946,11 @@ function initCourseSelect() {
   const active = getActiveRound();
   sel.innerHTML = "";
   filter.innerHTML = '<option value="ALL">全コース</option>';
-  state.courses.forEach(c => {
+  const listCourses = [...state.courses];
+  if (active.course && !listCourses.includes(active.course)) {
+    listCourses.unshift(active.course);
+  }
+  listCourses.forEach(c => {
     const opt = document.createElement("option");
     opt.value = c;
     opt.textContent = c;
@@ -948,6 +1084,76 @@ function nextHole() {
   }
 }
 
+/* Fan-shaped SVG Tee Shot UI */
+function polarToXY(cx, cy, r, deg) {
+  const rad = (deg * Math.PI) / 180;
+  return {
+    x: cx + r * Math.cos(rad),
+    y: cy + r * Math.sin(rad)
+  };
+}
+
+function ringSectorPath(cx, cy, rIn, rOut, a1, a2) {
+  const p1 = polarToXY(cx, cy, rOut, a1);
+  const p2 = polarToXY(cx, cy, rOut, a2);
+  const p3 = polarToXY(cx, cy, rIn, a2);
+  const p4 = polarToXY(cx, cy, rIn, a1);
+  const large = Math.abs(a2 - a1) > 180 ? 1 : 0;
+  return `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} ` +
+         `A ${rOut} ${rOut} 0 ${large} 1 ${p2.x.toFixed(1)} ${p2.y.toFixed(1)} ` +
+         `L ${p3.x.toFixed(1)} ${p3.y.toFixed(1)} ` +
+         `A ${rIn} ${rIn} 0 ${large} 0 ${p4.x.toFixed(1)} ${p4.y.toFixed(1)} Z`;
+}
+
+function renderFanTeeSelector(selectedVal) {
+  const svg = document.getElementById("fanTeeSvg");
+  const cx = 180, cy = 188;
+  const rCenter = 48;
+  const rInner = 94;
+  const rOuter = 178;
+
+  // Normalize legacy dr_rough / dr_ob visually if encountered
+  const normVal = selectedVal === "dr_rough" ? "left_rough"
+                : selectedVal === "dr_ob" ? "left_ob"
+                : selectedVal;
+
+  const outerZones = [
+    { val: "left_ob",     label: "左OB",   a1: 185, a2: 219, fill: "#fee2e2", selFill: "#dc2626", txt: "#991b1b" },
+    { val: "left_rough",  label: "左ラフ", a1: 219, a2: 253, fill: "#dcfce7", selFill: "#16a34a", txt: "#166534" },
+    { val: "dr_fw",       label: "FW",     a1: 253, a2: 287, fill: "#bbf7d0", selFill: "#0f766e", txt: "#065f46" },
+    { val: "right_rough", label: "右ラフ", a1: 287, a2: 321, fill: "#dcfce7", selFill: "#16a34a", txt: "#166534" },
+    { val: "right_ob",    label: "右OB",   a1: 321, a2: 355, fill: "#fee2e2", selFill: "#dc2626", txt: "#991b1b" }
+  ];
+
+  let out = "";
+
+  // Outer 5 fan zones
+  outerZones.forEach(z => {
+    const isSel = normVal === z.val;
+    const d = ringSectorPath(cx, cy, rInner, rOuter, z.a1, z.a2);
+    const midA = (z.a1 + z.a2) / 2;
+    const lp = polarToXY(cx, cy, (rInner + rOuter) / 2 + 2, midA);
+    out += `<path class="fan-seg" d="${d}" fill="${isSel ? z.selFill : z.fill}" stroke="#ffffff" stroke-width="2.5" onclick="setField('tee','${z.val}')"/>`;
+    out += `<text class="fan-lbl" x="${lp.x.toFixed(1)}" y="${lp.y.toFixed(1)}" font-size="13" fill="${isSel ? '#ffffff' : z.txt}">${z.label}</text>`;
+  });
+
+  // Inner band: Duff (チョロ)
+  const isDuff = normVal === "dr_duff";
+  const duffPath = ringSectorPath(cx, cy, rCenter, rInner, 185, 355);
+  const duffPos = polarToXY(cx, cy, (rCenter + rInner) / 2, 270);
+  out += `<path class="fan-seg" d="${duffPath}" fill="${isDuff ? '#d97706' : '#fef3c7'}" stroke="#ffffff" stroke-width="2.5" onclick="setField('tee','dr_duff')"/>`;
+  out += `<text class="fan-lbl" x="${duffPos.x.toFixed(1)}" y="${duffPos.y.toFixed(1)}" font-size="13" fill="${isDuff ? '#ffffff' : '#92400e'}">チョロ</text>`;
+
+  // Center tee hub: No DR (DR不使用)
+  const isNoDr = normVal === "no_dr";
+  const hubPath = ringSectorPath(cx, cy, 0, rCenter, 180, 360);
+  out += `<path class="fan-seg" d="${hubPath}" fill="${isNoDr ? '#1e293b' : '#e2e8f0'}" stroke="#ffffff" stroke-width="2.5" onclick="setField('tee','no_dr')"/>`;
+  out += `<text class="fan-lbl" x="${cx}" y="${cy - 18}" font-size="11" fill="${isNoDr ? '#ffffff' : '#334155'}">DR不使用</text>`;
+
+  svg.innerHTML = out;
+  document.getElementById("teeSelectedLabel").textContent = selectedVal ? (TEE_LABELS[selectedVal] || selectedVal) : "未選択";
+}
+
 function renderHoleGrid() {
   const active = getActiveRound();
   const outEl = document.getElementById("holeGridOut");
@@ -1020,13 +1226,15 @@ function renderInput() {
     b.classList.toggle("selected", b.dataset.val === h.firstPutt);
   });
 
-  document.querySelectorAll("#teeBtns .tap-btn, #teeBtns2 .tap-btn").forEach(b => {
-    b.classList.toggle("selected", b.dataset.val === h.tee);
-  });
+  renderFanTeeSelector(h.tee);
 
   const revBar = document.getElementById("reviewBar");
   const editCard = document.getElementById("editSaveCard");
-  if (isReviewMode()) {
+  if (sharedViewRound !== null) {
+    revBar.classList.add("active");
+    document.getElementById("reviewBarText").textContent = `共有データ閲覧中: ${active.course}`;
+    editCard.style.display = "none";
+  } else if (reviewDraft !== null) {
     revBar.classList.add("active");
     document.getElementById("reviewBarText").textContent = `過去履歴: ${active.date} ${active.course}`;
     editCard.style.display = "block";
@@ -1054,6 +1262,17 @@ function calcHalf(holesSlice) {
     strokes,
     diff: strokes - par,
     putts
+  };
+}
+
+function calcParAvg(played, parTarget) {
+  const sub = played.filter(h => h.par === parTarget);
+  if (!sub.length) return null;
+  const avg = sub.reduce((a, b) => a + b.strokes, 0) / sub.length;
+  return {
+    avg,
+    diff: avg - parTarget,
+    count: sub.length
   };
 }
 
@@ -1089,12 +1308,18 @@ function calcMetrics(holes) {
     puttDiffAvg = sumDiff / diffHoles.length;
   }
 
+  const isOb = (t) => t === "dr_ob" || t === "left_ob" || t === "right_ob";
+  const isFwOrRough = (t) => t === "dr_fw" || t === "dr_rough" || t === "left_rough" || t === "right_rough";
+
   const drHoles = played.filter(h => h.tee && h.tee !== "no_dr");
-  const drSurvCount = drHoles.filter(h => h.tee !== "dr_ob").length;
+  const drSurvCount = drHoles.filter(h => !isOb(h.tee)).length;
   const drSurvRate = drHoles.length ? Math.round((drSurvCount / drHoles.length) * 100) : null;
 
-  const fwRoughCount = drHoles.filter(h => h.tee === "dr_fw" || h.tee === "dr_rough").length;
+  const fwRoughCount = drHoles.filter(h => isFwOrRough(h.tee)).length;
   const fwRoughRate = drHoles.length ? Math.round((fwRoughCount / drHoles.length) * 100) : null;
+
+  const leftMiss = drHoles.filter(h => h.tee === "left_ob" || h.tee === "left_rough").length;
+  const rightMiss = drHoles.filter(h => h.tee === "right_ob" || h.tee === "right_rough").length;
 
   const bins = [0, 0, 0, 0, 0, 0];
   played.forEach(h => {
@@ -1111,7 +1336,10 @@ function calcMetrics(holes) {
     n, totalStrokes, totalPar, overPar,
     predScore, lowScore, highScore,
     totalPutts, avgPutt, puttDiffAvg,
-    drCount: drHoles.length, drSurvRate, fwRoughRate,
+    drCount: drHoles.length, drSurvRate, fwRoughRate, leftMiss, rightMiss,
+    par3: calcParAvg(played, 3),
+    par4: calcParAvg(played, 4),
+    par5: calcParAvg(played, 5),
     outHalf: calcHalf(holes.slice(0, 9)),
     inHalf: calcHalf(holes.slice(9, 18)),
     bins, played
@@ -1170,7 +1398,8 @@ function renderHeaderAndAnalytics() {
   }
 
   document.getElementById("analyticsTargetTitle").textContent =
-    isReviewMode() ? `過去: ${active.course}` : `現在: ${active.course}`;
+    sharedViewRound !== null ? `共有: ${active.course}`
+    : (reviewDraft !== null ? `過去: ${active.course}` : `現在: ${active.course}`);
   document.getElementById("analyticsTargetDate").textContent = active.date || "";
 
   const memoBox = document.getElementById("analyticsMemoBox");
@@ -1193,11 +1422,21 @@ function renderHeaderAndAnalytics() {
 
   document.getElementById("scorecardWrap").innerHTML = renderScorecardTable(active.holes);
 
+  // Par averages
+  [3, 4, 5].forEach(p => {
+    const item = m[`par${p}`];
+    document.getElementById(`stPar${p}Avg`).textContent = item ? item.avg.toFixed(2) : "-";
+    document.getElementById(`stPar${p}Diff`).textContent = item
+      ? `${item.diff >= 0 ? '+' + item.diff.toFixed(2) : item.diff.toFixed(2)} (${item.count}H)`
+      : "-";
+  });
+
   const isFwRough = state.teeMetricMode === "fw_rough";
   document.getElementById("stTeeLabel").textContent = isFwRough ? "FW・ラフ率" : "OB回避率";
   const teeRate = isFwRough ? m.fwRoughRate : m.drSurvRate;
   document.getElementById("stDrSurv").textContent = teeRate !== null ? `${teeRate}%` : "-";
-  document.getElementById("stDrSub").textContent = `対象 ${m.drCount}H`;
+  const lrTxt = (m.leftMiss || m.rightMiss) ? ` / 左${m.leftMiss} 右${m.rightMiss}` : "";
+  document.getElementById("stDrSub").textContent = `対象 ${m.drCount}H${lrTxt}`;
 
   document.getElementById("stAvgPutt").textContent = m.avgPutt !== null ? `${m.avgPutt.toFixed(2)}` : "-";
   if (m.puttDiffAvg !== null) {
@@ -1220,16 +1459,17 @@ function renderHeaderAndAnalytics() {
   }).join("");
   document.getElementById("puttBreakdown").innerHTML = bdHtml;
 
-  renderDistChart(m.bins);
+  renderDistChart(m.bins, m.n);
+  renderTrendChart();
 }
 
-function renderDistChart(bins) {
+function renderDistChart(bins, totalPlayed) {
   const svg = document.getElementById("distSvg");
   const labels = ["アンダー", "Par", "+1", "+2", "+3", "+4-"];
   const colors = ["#0284c7", "#0f766e", "#65a30d", "#d97706", "#ea580c", "#dc2626"];
   const maxVal = Math.max(4, ...bins);
-  const w = 360, h = 180;
-  const padL = 24, padR = 12, padT = 20, padB = 32;
+  const w = 360, h = 190;
+  const padL = 24, padR = 12, padT = 26, padB = 32;
   const plotW = w - padL - padR;
   const plotH = h - padT - padB;
   const step = plotW / labels.length;
@@ -1246,10 +1486,12 @@ function renderDistChart(bins) {
     const cx = padL + step * i + step / 2;
     const barH = (cnt / maxVal) * plotH;
     const y = padT + plotH - barH;
+    const pct = totalPlayed > 0 ? Math.round((cnt / totalPlayed) * 100) : 0;
 
     if (cnt > 0) {
       out += `<rect x="${cx - barW / 2}" y="${y}" width="${barW}" height="${barH}" rx="4" fill="${colors[i]}" opacity="0.9"/>`;
-      out += `<text x="${cx}" y="${y - 5}" font-size="12" font-weight="800" fill="#111827" text-anchor="middle">${cnt}</text>`;
+      out += `<text x="${cx}" y="${y - 13}" font-size="11" font-weight="800" fill="#111827" text-anchor="middle">${cnt}</text>`;
+      out += `<text x="${cx}" y="${y - 3}" font-size="9" font-weight="700" fill="#6b7280" text-anchor="middle">${pct}%</text>`;
     } else {
       out += `<rect x="${cx - barW / 2}" y="${padT + plotH - 4}" width="${barW}" height="4" rx="2" fill="none" stroke="#cbd5e1" stroke-dasharray="3,2"/>`;
       out += `<text x="${cx}" y="${padT + plotH - 8}" font-size="10" fill="#9ca3af" text-anchor="middle">0</text>`;
@@ -1258,6 +1500,286 @@ function renderDistChart(bins) {
   });
 
   svg.innerHTML = out;
+}
+
+function renderTrendChart() {
+  const card = document.getElementById("trendCard");
+  const svg = document.getElementById("trendSvg");
+  const fullRounds = [...state.history]
+    .filter(r => r.holesPlayed === 18)
+    .reverse()
+    .slice(-12);
+
+  document.getElementById("trendCountLbl").textContent = `${fullRounds.length}件`;
+  if (fullRounds.length < 2) {
+    card.style.display = "none";
+    return;
+  }
+  card.style.display = "block";
+
+  const scores = fullRounds.map(r => r.totalStrokes);
+  const minS = Math.min(...scores) - 3;
+  const maxS = Math.max(...scores) + 3;
+  const span = Math.max(6, maxS - minS);
+
+  const w = 360, h = 165;
+  const padL = 30, padR = 16, padT = 22, padB = 28;
+  const plotW = w - padL - padR;
+  const plotH = h - padT - padB;
+
+  const pts = fullRounds.map((r, i) => {
+    const x = padL + (plotW * i) / (fullRounds.length - 1);
+    const y = padT + plotH - ((r.totalStrokes - minS) / span) * plotH;
+    return { x, y, score: r.totalStrokes, date: (r.date || "").slice(5) };
+  });
+
+  let out = "";
+  [minS, Math.round((minS + maxS) / 2), maxS].forEach(val => {
+    const y = padT + plotH - ((val - minS) / span) * plotH;
+    out += `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#e5e7eb" stroke-width="1"/>`;
+    out += `<text x="${padL - 5}" y="${y + 4}" font-size="10" fill="#9ca3af" text-anchor="end">${val}</text>`;
+  });
+
+  const poly = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+  out += `<polyline fill="none" stroke="#0f766e" stroke-width="2.5" points="${poly}"/>`;
+
+  pts.forEach(p => {
+    out += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="#0f766e" stroke="#ffffff" stroke-width="1.5"/>`;
+    out += `<text x="${p.x.toFixed(1)}" y="${p.y - 8}" font-size="11" font-weight="800" fill="#111827" text-anchor="middle">${p.score}</text>`;
+    out += `<text x="${p.x.toFixed(1)}" y="${h - 8}" font-size="9" font-weight="700" fill="#6b7280" text-anchor="middle">${p.date}</text>`;
+  });
+
+  svg.innerHTML = out;
+}
+
+/* URL Share Encoding / Decoding */
+function encodeRoundToUrlParam(roundObj) {
+  const payload = {
+    c: roundObj.course,
+    d: roundObj.date,
+    m: roundObj.memo || "",
+    h: roundObj.holes.map(h => [h.par, h.strokes, h.putts, h.firstPutt, h.tee])
+  };
+  const json = JSON.stringify(payload);
+  return btoa(unescape(encodeURIComponent(json)));
+}
+
+function decodeRoundFromUrlParam(encoded) {
+  try {
+    const json = decodeURIComponent(escape(atob(encoded)));
+    const p = JSON.parse(json);
+    if (!Array.isArray(p.h) || p.h.length !== 18) return null;
+    return {
+      course: p.c || "共有ラウンド",
+      date: p.d || "",
+      memo: p.m || "",
+      holes: p.h.map((arr, idx) => ({
+        hole: idx + 1,
+        par: arr[0] || 4,
+        strokes: arr[1] ?? null,
+        putts: arr[2] ?? null,
+        firstPutt: arr[3] ?? null,
+        tee: arr[4] ?? null
+      }))
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+function shareCurrentAnalysisUrl() {
+  const active = getActiveRound();
+  const encoded = encodeRoundToUrlParam(active);
+  const baseUrl = window.location.origin + window.location.pathname;
+  const shareUrl = `${baseUrl}?share=${encodeURIComponent(encoded)}`;
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(shareUrl).then(() => {
+      alert("分析共有URLをコピーしました。LINE等に貼り付けて送れます。");
+    }).catch(() => {
+      prompt("このURLをコピーして共有してください", shareUrl);
+    });
+  } else {
+    prompt("このURLをコピーして共有してください", shareUrl);
+  }
+}
+
+function checkIncomingShareParam() {
+  const params = new URLSearchParams(window.location.search);
+  const shareParam = params.get("share");
+  if (!shareParam) return;
+  const decoded = decodeRoundFromUrlParam(shareParam);
+  if (decoded) {
+    sharedViewRound = decoded;
+    initCourseSelect();
+    renderAll();
+    switchTab('analytics', document.querySelectorAll('.nav-tab')[1]);
+  }
+}
+
+/* Rakuten Screenshot OCR */
+async function handleOcrFile(event) {
+  const file = event.target.files && event.target.files[0];
+  event.target.value = "";
+  if (!file) return;
+
+  const modal = document.getElementById("ocrModal");
+  const statusMsg = document.getElementById("ocrStatusMsg");
+  const editorBody = document.getElementById("ocrEditorBody");
+  const cancelOnly = document.getElementById("ocrCancelOnlyBtn");
+
+  modal.classList.add("open");
+  editorBody.style.display = "none";
+  cancelOnly.style.display = "block";
+  statusMsg.textContent = "画像を解析中（初回は数秒かかります）...";
+
+  try {
+    const imgUrl = URL.createObjectURL(file);
+    const img = new Image();
+    await new Promise((res, rej) => {
+      img.onload = res;
+      img.onerror = rej;
+      img.src = imgUrl;
+    });
+
+    // Crop middle score table area of Rakuten screenshot and boost contrast
+    const canvas = document.createElement("canvas");
+    const sx = 0;
+    const sy = Math.floor(img.height * 0.25);
+    const sw = img.width;
+    const sh = Math.floor(img.height * 0.48);
+    canvas.width = sw;
+    canvas.height = sh;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+
+    const imgData = ctx.getImageData(0, 0, sw, sh);
+    const d = imgData.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      const bw = gray > 165 ? 255 : 0;
+      d[i] = d[i + 1] = d[i + 2] = bw;
+    }
+    ctx.putImageData(imgData, 0, 0);
+    URL.revokeObjectURL(imgUrl);
+
+    const result = await Tesseract.recognize(canvas, "eng", {
+      logger: m => {
+        if (m.status === "recognizing text") {
+          statusMsg.textContent = `読み取り中... ${Math.round((m.progress || 0) * 100)}%`;
+        }
+      }
+    });
+
+    const text = (result && result.data && result.data.text) ? result.data.text : "";
+    parseOcrTextToHoles(text);
+
+    statusMsg.textContent = "読み取り完了。誤読があれば下のマスで修正してください。";
+    cancelOnly.style.display = "none";
+    editorBody.style.display = "block";
+    renderOcrEditor();
+  } catch (e) {
+    statusMsg.textContent = "読み取りに失敗しました。手動修正枠から入力できます。";
+    ocrDraftHoles = makeBlankHoles(state.currentRound.course);
+    cancelOnly.style.display = "none";
+    editorBody.style.display = "block";
+    renderOcrEditor();
+  }
+}
+
+function parseOcrTextToHoles(rawText) {
+  const defaultPars = [4,4,3,4,5,4,3,4,5, 4,4,3,4,5,4,3,4,5];
+  const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+  // Extract Par candidates (sequences of 3,4,5)
+  let foundPars = [];
+  lines.forEach(line => {
+    const nums = (line.match(/\b[345]\b/g) || []).map(Number);
+    if (nums.length >= 6 && foundPars.length < 18) {
+      foundPars.push(...nums.slice(0, 9));
+    }
+  });
+  if (foundPars.length < 18) foundPars = defaultPars;
+
+  // Extract plus-over tokens (+2, +3, etc.) if present
+  const plusTokens = (rawText.match(/\+[1-9]/g) || []).map(t => parseInt(t.replace("+", ""), 10));
+
+  ocrDraftHoles = Array.from({length: 18}, (_, i) => {
+    const p = foundPars[i] || 4;
+    // Rakuten displays IN (10-18) on top row and OUT (1-9) on bottom row
+    const rakutenOrderIdx = i < 9 ? (i + 9) : (i - 9);
+    const overGuess = plusTokens[rakutenOrderIdx] !== undefined ? plusTokens[rakutenOrderIdx] : 2;
+    return {
+      hole: i + 1,
+      par: p,
+      strokes: p + overGuess,
+      putts: null,
+      firstPutt: null,
+      tee: null
+    };
+  });
+}
+
+function renderOcrEditor() {
+  document.getElementById("ocrCourseInput").value = state.currentRound.course;
+  document.getElementById("ocrDateInput").value = new Date().toISOString().slice(0, 10);
+
+  const buildGrid = (containerId, startIdx) => {
+    const wrap = document.getElementById(containerId);
+    wrap.innerHTML = "";
+    for (let i = startIdx; i < startIdx + 9; i++) {
+      const h = ocrDraftHoles[i];
+      const cell = document.createElement("div");
+      cell.className = "ocr-cell";
+      cell.innerHTML = `
+        <div class="h">${h.hole}H</div>
+        <select onchange="ocrDraftHoles[${i}].par = Number(this.value)">
+          <option value="3" ${h.par === 3 ? 'selected' : ''}>P3</option>
+          <option value="4" ${h.par === 4 ? 'selected' : ''}>P4</option>
+          <option value="5" ${h.par === 5 ? 'selected' : ''}>P5</option>
+        </select>
+        <input type="number" min="1" max="15" value="${h.strokes}" onchange="ocrDraftHoles[${i}].strokes = Number(this.value) || h.par">
+      `;
+      wrap.appendChild(cell);
+    }
+  };
+
+  buildGrid("ocrGridOut", 0);
+  buildGrid("ocrGridIn", 9);
+}
+
+function applyOcrResult() {
+  if (!ocrDraftHoles) return;
+  const courseName = (document.getElementById("ocrCourseInput").value || "").trim() || state.currentRound.course;
+  const dateVal = document.getElementById("ocrDateInput").value || new Date().toISOString().slice(0, 10);
+  if (!state.courses.includes(courseName)) {
+    state.courses.unshift(courseName);
+  }
+  const m = calcMetrics(ocrDraftHoles);
+  const entry = {
+    id: Date.now(),
+    date: dateVal,
+    course: courseName,
+    memo: "スクショ取込",
+    holesPlayed: 18,
+    totalStrokes: m.totalStrokes,
+    totalPutts: m.totalPutts,
+    outStrokes: m.outHalf.strokes,
+    inStrokes: m.inHalf.strokes,
+    holes: JSON.parse(JSON.stringify(ocrDraftHoles))
+  };
+  state.history.unshift(entry);
+  reviewDraft = JSON.parse(JSON.stringify(entry));
+  sharedViewRound = null;
+  saveState();
+  initCourseSelect();
+  renderAll();
+  closeOcrModal();
+  switchTab('analytics', document.querySelectorAll('.nav-tab')[1]);
+}
+
+function closeOcrModal() {
+  document.getElementById("ocrModal").classList.remove("open");
 }
 
 function saveRoundToHistory() {
@@ -1292,6 +1814,7 @@ function saveRoundToHistory() {
   state.curHoleIdx = 0;
   state.undoStack = [];
   reviewDraft = JSON.parse(JSON.stringify(entry));
+  sharedViewRound = null;
 
   saveState();
   initCourseSelect();
@@ -1311,6 +1834,7 @@ function startNewRound() {
   state.curHoleIdx = 0;
   state.undoStack = [];
   reviewDraft = null;
+  sharedViewRound = null;
   saveState();
   initCourseSelect();
   renderAll();
@@ -1320,6 +1844,7 @@ function openHistoryRound(id, mode) {
   const found = state.history.find(r => r.id === id);
   if (!found) return;
   reviewDraft = JSON.parse(JSON.stringify(found));
+  sharedViewRound = null;
   state.curHoleIdx = 0;
   state.undoStack = [];
   initCourseSelect();
@@ -1362,6 +1887,10 @@ function deleteHistoryRound(id) {
 
 function exitReviewMode() {
   reviewDraft = null;
+  sharedViewRound = null;
+  if (window.location.search.includes("share=")) {
+    window.history.replaceState({}, "", window.location.pathname);
+  }
   state.curHoleIdx = 0;
   state.undoStack = [];
   initCourseSelect();
@@ -1451,6 +1980,7 @@ function renderAll() {
 loadState();
 initCourseSelect();
 renderAll();
+checkIncomingShareParam();
 </script>
 
 <script type="module">
