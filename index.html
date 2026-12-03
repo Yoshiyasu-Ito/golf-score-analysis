@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Golf Score & Analytics v3.7</title>
+<title>Golf Score & Analytics v3.8</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root {
@@ -29,7 +29,7 @@
     font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
     background: var(--bg);
     color: var(--text);
-    padding-bottom: 76px;
+    padding-bottom: 28px;
     user-select: none;
   }
   input, textarea, select { user-select: auto; }
@@ -37,81 +37,78 @@
   header {
     background: var(--primary);
     color: #fff;
-    padding: 10px 14px;
+    padding: 8px 12px 10px 12px;
     position: sticky;
     top: 0;
-    z-index: 20;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    z-index: 25;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.14);
   }
   .header-top {
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
   }
   .ver-badge {
     background: rgba(0,0,0,0.28);
-    padding: 3px 7px;
+    padding: 4px 6px;
     border-radius: 6px;
+    font-size: 10px;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  .top-tabs {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    background: rgba(0,0,0,0.22);
+    padding: 3px;
+    border-radius: 9px;
+    gap: 3px;
+  }
+  .top-tab-btn {
+    border: none;
+    background: transparent;
+    color: rgba(255,255,255,0.85);
+    font-size: 13px;
+    font-weight: 800;
+    padding: 7px 0;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+  .top-tab-btn.active {
+    background: #ffffff;
+    color: var(--primary);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+  }
+  .cloud-pill {
+    padding: 6px 8px;
+    border-radius: 7px;
+    border: none;
     font-size: 11px;
     font-weight: 800;
+    cursor: pointer;
+    background: #fef3c7;
+    color: #92400e;
+    white-space: nowrap;
   }
-  .course-select {
-    flex: 1;
-    font-size: 15px;
-    font-weight: 700;
-    padding: 6px 8px;
-    border-radius: 8px;
-    border: none;
-    background: rgba(255,255,255,0.95);
-    color: var(--text);
+  .cloud-pill.connected {
+    background: rgba(255,255,255,0.22);
+    color: #ffffff;
   }
+
   .summary-strip {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 6px;
-    margin-top: 8px;
+    margin-top: 7px;
     background: rgba(0,0,0,0.2);
-    padding: 6px 8px;
+    padding: 5px 8px;
     border-radius: 8px;
     text-align: center;
   }
-  .sum-item .lbl { font-size: 11px; opacity: 0.85; }
-  .sum-item .val { font-size: 16px; font-weight: 800; letter-spacing: -0.3px; }
-  .sum-item .sub { font-size: 11px; opacity: 0.9; }
-
-  .auth-banner {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    margin-top: 8px;
-    padding: 7px 10px;
-    border-radius: 8px;
-    background: #fef3c7;
-    color: #92400e;
-    font-size: 12px;
-    font-weight: 800;
-  }
-  .auth-banner.connected {
-    background: rgba(255,255,255,0.18);
-    color: #fff;
-  }
-  .auth-btn {
-    padding: 6px 12px;
-    border-radius: 6px;
-    border: none;
-    font-weight: 800;
-    font-size: 12px;
-    cursor: pointer;
-    background: #d97706;
-    color: #fff;
-    white-space: nowrap;
-  }
-  .auth-banner.connected .auth-btn {
-    background: rgba(255,255,255,0.25);
-    color: #fff;
-  }
+  .sum-item .lbl { font-size: 10px; opacity: 0.85; }
+  .sum-item .val { font-size: 15px; font-weight: 800; letter-spacing: -0.3px; }
+  .sum-item .sub { font-size: 10px; opacity: 0.9; }
 
   .review-bar {
     display: none;
@@ -120,7 +117,7 @@
     gap: 8px;
     background: #1e293b;
     color: #fff;
-    padding: 8px 14px;
+    padding: 7px 14px;
     font-size: 12px;
     font-weight: 800;
   }
@@ -160,6 +157,22 @@
     white-space: nowrap;
   }
   .clear-link:active { background: #e2e8f0; }
+
+  .course-bar {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .course-select {
+    flex: 1;
+    font-size: 14px;
+    font-weight: 800;
+    padding: 7px 9px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #f8fafc;
+    color: var(--text);
+  }
 
   /* Hole Selector */
   .half-row {
@@ -324,7 +337,7 @@
   .fan-wrap {
     width: 100%;
     max-width: 380px;
-    margin: 0 auto 4px auto;
+    margin: 0 auto 2px auto;
   }
   svg.fan-svg {
     width: 100%;
@@ -367,7 +380,24 @@
   .btn-undo { background: #e5e7eb; color: #374151; }
   .btn-next { background: var(--accent); color: #fff; }
 
-  /* Analytics & Scorecard */
+  /* Analytics Scope Controls */
+  .scope-bar {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .scope-select {
+    width: 100%;
+    padding: 7px 8px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #f8fafc;
+    font-size: 12px;
+    font-weight: 800;
+    color: #1e293b;
+  }
+
   .stat-row {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
@@ -421,32 +451,7 @@
 
   .chart-wrap { position: relative; padding-top: 6px; }
   svg.dist-svg { width: 100%; height: 190px; overflow: visible; }
-  svg.trend-svg { width: 100%; height: 165px; overflow: visible; }
-
-  /* Bottom Nav */
-  nav.bottom-nav {
-    position: fixed;
-    bottom: 0; left: 0; right: 0;
-    height: 64px;
-    background: #fff;
-    border-top: 1px solid #d1d5db;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    z-index: 30;
-  }
-  .nav-tab {
-    border: none;
-    background: none;
-    font-size: 14px;
-    font-weight: 800;
-    color: var(--muted);
-    cursor: pointer;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-  }
-  .nav-tab.active { color: var(--primary); background: #f0fdfa; }
+  svg.trend-svg { width: 100%; height: 170px; overflow: visible; }
 
   /* Modal */
   .modal-backdrop {
@@ -559,9 +564,13 @@
 
 <header>
   <div class="header-top">
-    <span class="ver-badge">v3.7</span>
-    <select id="courseSelect" class="course-select" onchange="changeCourse(this.value)"></select>
-    <button onclick="addCustomCourse()" style="padding:6px 10px;border-radius:8px;border:none;font-weight:800;font-size:13px;background:#fff;color:var(--primary);">+コース</button>
+    <span class="ver-badge">v3.8</span>
+    <div class="top-tabs">
+      <button class="top-tab-btn active" id="tabBtnInput" onclick="switchTab('input')">入力</button>
+      <button class="top-tab-btn" id="tabBtnAnalytics" onclick="switchTab('analytics')">分析</button>
+      <button class="top-tab-btn" id="tabBtnHistory" onclick="switchTab('history')">履歴</button>
+    </div>
+    <button id="cloudPillBtn" class="cloud-pill" onclick="handleCloudPillClick()">☁️未接続</button>
   </div>
   <div class="summary-strip">
     <div class="sum-item">
@@ -580,10 +589,6 @@
       <div class="sub" id="hdrPuttDiff">目標差 -</div>
     </div>
   </div>
-  <div id="authBanner" class="auth-banner">
-    <span id="authStatusText">☁️ クラウド未接続</span>
-    <button id="authActionBtn" class="auth-btn" onclick="openAuthModal()">ログイン</button>
-  </div>
 </header>
 
 <div id="reviewBar" class="review-bar">
@@ -595,6 +600,10 @@
   <!-- TAB 1: INPUT -->
   <section id="tab-input" class="section active">
     <div class="card" style="padding:10px;">
+      <div class="course-bar">
+        <select id="courseSelect" class="course-select" onchange="changeCourse(this.value)"></select>
+        <button onclick="addCustomCourse()" class="clear-link" style="font-size:12px;padding:6px 10px;">+コース</button>
+      </div>
       <div class="half-row">
         <div class="half-tag">OUT</div>
         <div class="hole-grid" id="holeGridOut"></div>
@@ -675,14 +684,25 @@
     <div class="card">
       <div class="card-title">
         <span id="analyticsTargetTitle">分析</span>
-        <div style="display:flex;align-items:center;gap:6px;">
-          <span id="analyticsTargetDate" style="font-size:11px;"></span>
-          <button class="clear-link" style="background:#f0fdfa;border-color:#99f6e4;color:var(--primary);" onclick="shareCurrentAnalysisUrl()">URL共有</button>
-        </div>
+        <button class="clear-link" style="background:#f0fdfa;border-color:#99f6e4;color:var(--primary);" onclick="shareCurrentAnalysisUrl()">URL共有</button>
       </div>
+
+      <div class="scope-bar" id="analyticsScopeBar">
+        <select id="scopeTargetSelect" class="scope-select" onchange="changeAnalyticsScope()">
+          <option value="round">このラウンド</option>
+          <option value="course">同コース累計</option>
+          <option value="all">全ラウンド累計</option>
+        </select>
+        <select id="scopePeriodSelect" class="scope-select" onchange="changeAnalyticsScope()">
+          <option value="all">全期間</option>
+          <option value="1y">直近1年</option>
+          <option value="6m">直近半年</option>
+        </select>
+      </div>
+
       <div id="analyticsMemoBox" style="display:none;background:#f8fafc;border-left:3px solid var(--primary);padding:8px 10px;font-size:12px;color:#334155;margin-bottom:10px;"></div>
 
-      <div class="stat-row" style="margin-bottom:10px;">
+      <div class="stat-row" id="halfSummaryRow" style="margin-bottom:10px;">
         <div class="stat-box">
           <div class="k">OUT (1-9H)</div>
           <div class="v" id="stOutScore">-</div>
@@ -692,6 +712,26 @@
           <div class="k">IN (10-18H)</div>
           <div class="v" id="stInScore">-</div>
           <div class="d" id="stInSub">Par差 - / パット -</div>
+        </div>
+      </div>
+
+      <div id="aggregateSummaryBox" style="display:none;margin-bottom:4px;">
+        <div class="stat-row-3">
+          <div class="stat-box" style="padding:9px;">
+            <div class="k">対象数</div>
+            <div class="v" id="aggRoundsCnt" style="font-size:18px;">-</div>
+            <div class="d" id="aggHolesCnt">-</div>
+          </div>
+          <div class="stat-box" style="padding:9px;">
+            <div class="k">18H平均</div>
+            <div class="v" id="aggAvgScore" style="font-size:18px;">-</div>
+            <div class="d" id="aggBestScore">-</div>
+          </div>
+          <div class="stat-box" style="padding:9px;">
+            <div class="k">平均パット</div>
+            <div class="v" id="aggAvgPutt" style="font-size:18px;">-</div>
+            <div class="d" id="aggPuttSub">-</div>
+          </div>
         </div>
       </div>
 
@@ -728,21 +768,25 @@
 
     <div class="card">
       <div class="card-title">
-        <span id="fanHeatmapTitle">ティーショット分布（回数・%）</span>
+        <span id="fanHeatmapTitle">ティーショット別スコア（回数・%）</span>
         <button class="clear-link" onclick="toggleFanHeatmapMode()">切替</button>
       </div>
       <div class="fan-wrap">
         <svg id="fanHeatmapSvg" class="fan-svg" viewBox="0 0 360 202"></svg>
       </div>
-      <div id="puttBreakdown" style="font-size:12px;line-height:1.6;border-top:1px solid #e5e7eb;padding-top:8px;margin-top:6px;"></div>
     </div>
 
     <div class="card" id="trendCard">
       <div class="card-title">
-        <span>18H スコア推移</span>
-        <span id="trendCountLbl" style="font-size:11px;"></span>
+        <span id="trendTitleText">上達の推移（スコア）</span>
+        <select id="trendMetricSelect" onchange="changeTrendMetric(this.value)" style="font-size:11px;font-weight:800;padding:4px 6px;border-radius:6px;border:1px solid var(--border);background:#f8fafc;">
+          <option value="score">トータルスコア</option>
+          <option value="putt">平均パット数</option>
+          <option value="tee_miss">ティーミス率(OB+チョロ)</option>
+          <option value="double_plus">ダボ以上ホール数</option>
+        </select>
       </div>
-      <svg id="trendSvg" class="trend-svg" viewBox="0 0 360 165"></svg>
+      <svg id="trendSvg" class="trend-svg" viewBox="0 0 360 170"></svg>
     </div>
   </section>
 
@@ -829,12 +873,6 @@
   </div>
 </div>
 
-<nav class="bottom-nav">
-  <button class="nav-tab active" onclick="switchTab('input', this)">入力</button>
-  <button class="nav-tab" onclick="switchTab('analytics', this)">分析</button>
-  <button class="nav-tab" onclick="switchTab('history', this)">履歴</button>
-</nav>
-
 <script>
 const DEFAULT_COURSES = [
   "岐阜関カントリー倶楽部",
@@ -887,6 +925,9 @@ function makeBlankHoles(courseName) {
 let state = {
   courses: [...DEFAULT_COURSES],
   fanHeatmapMode: "count", // "count" | "avg_diff"
+  analyticsScopeTarget: "round", // "round" | "course" | "all"
+  analyticsScopePeriod: "all",   // "all" | "1y" | "6m"
+  trendMetric: "score",          // "score" | "putt" | "tee_miss" | "double_plus"
   currentRound: {
     date: new Date().toISOString().slice(0, 10),
     course: DEFAULT_COURSES[0],
@@ -927,6 +968,9 @@ function loadState() {
       state = { ...state, ...parsed, undoStack: [] };
       if (!state.currentRound.memo) state.currentRound.memo = "";
       if (!state.fanHeatmapMode) state.fanHeatmapMode = "count";
+      if (!state.analyticsScopeTarget) state.analyticsScopeTarget = "round";
+      if (!state.analyticsScopePeriod) state.analyticsScopePeriod = "all";
+      if (!state.trendMetric) state.trendMetric = "score";
     }
   } catch (e) {}
 }
@@ -936,6 +980,9 @@ function saveState() {
     const toSave = {
       courses: state.courses,
       fanHeatmapMode: state.fanHeatmapMode,
+      analyticsScopeTarget: state.analyticsScopeTarget,
+      analyticsScopePeriod: state.analyticsScopePeriod,
+      trendMetric: state.trendMetric,
       currentRound: state.currentRound,
       curHoleIdx: state.curHoleIdx,
       history: state.history
@@ -1103,7 +1150,7 @@ function nextHole() {
     persistActiveIfNotReview();
     renderInput();
   } else {
-    switchTab('analytics', document.querySelectorAll('.nav-tab')[1]);
+    switchTab('analytics');
   }
 }
 
@@ -1178,7 +1225,7 @@ function renderFanTeeSelector(selectedVal) {
 function toggleFanHeatmapMode() {
   state.fanHeatmapMode = state.fanHeatmapMode === "count" ? "avg_diff" : "count";
   saveState();
-  renderFanHeatmap(getActiveRound().holes);
+  renderHeaderAndAnalytics();
 }
 
 function getCountHeatColor(cnt, maxCnt) {
@@ -1203,7 +1250,7 @@ function getDiffHeatColor(avgDiff) {
 function renderFanHeatmap(holes) {
   const isAvgMode = state.fanHeatmapMode === "avg_diff";
   document.getElementById("fanHeatmapTitle").textContent =
-    isAvgMode ? "ティーショット分布（平均Par差）" : "ティーショット分布（回数・%）";
+    isAvgMode ? "ティーショット別スコア（平均Par差）" : "ティーショット別スコア（回数・%）";
 
   const svg = document.getElementById("fanHeatmapSvg");
   const cx = 180, cy = 192;
@@ -1246,11 +1293,11 @@ function renderFanHeatmap(holes) {
     const fill = isAvgMode ? getDiffHeatColor(st.avgDiff) : getCountHeatColor(st.cnt, maxCnt);
     const valTxt = isAvgMode
       ? (st.avgDiff !== null ? `${st.avgDiff >= 0 ? '+' : ''}${st.avgDiff.toFixed(1)}` : "-")
-      : `${st.cnt}(${st.pct}%)`;
+      : `${st.cnt}回(${st.pct}%)`;
 
     out += `<path d="${d}" fill="${fill}" stroke="#ffffff" stroke-width="2.5"/>`;
     out += `<text class="fan-lbl" x="${lp.x.toFixed(1)}" y="${(lp.y - 7).toFixed(1)}" font-size="11" fill="${z.txt}">${z.label}</text>`;
-    out += `<text class="fan-sub" x="${lp.x.toFixed(1)}" y="${(lp.y + 8).toFixed(1)}" font-size="11" fill="#111827">${valTxt}</text>`;
+    out += `<text class="fan-sub" x="${lp.x.toFixed(1)}" y="${(lp.y + 8).toFixed(1)}" font-size="10" fill="#111827">${valTxt}</text>`;
   });
 
   const duffSt = statsMap["dr_duff"];
@@ -1259,7 +1306,7 @@ function renderFanHeatmap(holes) {
   const duffFill = isAvgMode ? getDiffHeatColor(duffSt.avgDiff) : getCountHeatColor(duffSt.cnt, maxCnt);
   const duffVal = isAvgMode
     ? (duffSt.avgDiff !== null ? `${duffSt.avgDiff >= 0 ? '+' : ''}${duffSt.avgDiff.toFixed(1)}` : "-")
-    : `${duffSt.cnt} (${duffSt.pct}%)`;
+    : `${duffSt.cnt}回 (${duffSt.pct}%)`;
   out += `<path d="${duffPath}" fill="${duffFill}" stroke="#ffffff" stroke-width="2.5"/>`;
   out += `<text class="fan-lbl" x="${duffPos.x.toFixed(1)}" y="${(duffPos.y - 7).toFixed(1)}" font-size="11" fill="#92400e">チョロ</text>`;
   out += `<text class="fan-sub" x="${duffPos.x.toFixed(1)}" y="${(duffPos.y + 7).toFixed(1)}" font-size="11" fill="#111827">${duffVal}</text>`;
@@ -1269,23 +1316,12 @@ function renderFanHeatmap(holes) {
   const noDrFill = isAvgMode ? getDiffHeatColor(noDrSt.avgDiff) : getCountHeatColor(noDrSt.cnt, maxCnt);
   const noDrVal = isAvgMode
     ? (noDrSt.avgDiff !== null ? `${noDrSt.avgDiff >= 0 ? '+' : ''}${noDrSt.avgDiff.toFixed(1)}` : "-")
-    : `${noDrSt.cnt}`;
+    : `${noDrSt.cnt}回`;
   out += `<path d="${hubPath}" fill="${noDrFill}" stroke="#ffffff" stroke-width="2.5"/>`;
   out += `<text class="fan-lbl" x="${cx}" y="${cy - 25}" font-size="10" fill="#334155">DR不使用</text>`;
   out += `<text class="fan-sub" x="${cx}" y="${cy - 11}" font-size="11" fill="#111827">${noDrVal}</text>`;
 
   svg.innerHTML = out;
-
-  // Compact summary below fan heatmap
-  const summaryParts = allKeys
-    .filter(k => statsMap[k].cnt > 0)
-    .map(k => {
-      const s = statsMap[k];
-      const diffStr = s.avgDiff !== null ? `平均${s.avgDiff >= 0 ? '+' : ''}${s.avgDiff.toFixed(1)}` : "";
-      return `<strong>${TEE_LABELS[k]}</strong>: ${s.cnt}回(${s.pct}%) ${diffStr}`;
-    });
-  document.getElementById("puttBreakdown").innerHTML =
-    summaryParts.length ? summaryParts.join(" / ") : "ティーショット記録なし";
 }
 
 function renderHoleGrid() {
@@ -1380,6 +1416,52 @@ function renderInput() {
   }
 }
 
+/* Scope & Filtering Helpers */
+function filterRoundsByPeriod(rounds, period) {
+  if (period === "all") return rounds;
+  const now = new Date();
+  const months = period === "6m" ? 6 : 12;
+  const cutoff = new Date(now.getFullYear(), now.getMonth() - months, now.getDate());
+  const cutoffStr = cutoff.toISOString().slice(0, 10);
+  return rounds.filter(r => (r.date || "") >= cutoffStr);
+}
+
+function getScopedRounds() {
+  const active = getActiveRound();
+  const target = state.analyticsScopeTarget;
+  const period = state.analyticsScopePeriod;
+
+  if (target === "round" || sharedViewRound !== null) {
+    return [active];
+  }
+
+  // Combine saved history with current round if it has played holes
+  let pool = [...state.history];
+  const curHasData = state.currentRound.holes.some(h => h.strokes !== null);
+  if (curHasData && !reviewDraft) {
+    pool.unshift(state.currentRound);
+  }
+
+  if (target === "course") {
+    pool = pool.filter(r => r.course === active.course);
+  }
+
+  return filterRoundsByPeriod(pool, period);
+}
+
+function changeAnalyticsScope() {
+  state.analyticsScopeTarget = document.getElementById("scopeTargetSelect").value;
+  state.analyticsScopePeriod = document.getElementById("scopePeriodSelect").value;
+  saveState();
+  renderHeaderAndAnalytics();
+}
+
+function changeTrendMetric(val) {
+  state.trendMetric = val;
+  saveState();
+  renderTrendChart();
+}
+
 function calcHalf(holesSlice) {
   const played = holesSlice.filter(h => h.strokes !== null);
   const strokes = played.reduce((a, b) => a + b.strokes, 0);
@@ -1412,7 +1494,7 @@ function calcMetrics(holes) {
   const overPar = totalStrokes - totalPar;
 
   let predScore = null, lowScore = null, highScore = null;
-  if (n > 0) {
+  if (n > 0 && n <= 18) {
     const meanDiff = overPar / n;
     const remHoles = holes.filter(h => h.strokes === null);
     const remPar = remHoles.reduce((a, b) => a + b.par, 0);
@@ -1454,8 +1536,8 @@ function calcMetrics(holes) {
     par3: calcParAvg(played, 3),
     par4: calcParAvg(played, 4),
     par5: calcParAvg(played, 5),
-    outHalf: calcHalf(holes.slice(0, 9)),
-    inHalf: calcHalf(holes.slice(9, 18)),
+    outHalf: holes.length === 18 ? calcHalf(holes.slice(0, 9)) : null,
+    inHalf: holes.length === 18 ? calcHalf(holes.slice(9, 18)) : null,
     bins, played
   };
 }
@@ -1500,49 +1582,108 @@ function renderScorecardTable(holes) {
 
 function renderHeaderAndAnalytics() {
   const active = getActiveRound();
-  const m = calcMetrics(active.holes);
+  const activeMetrics = calcMetrics(active.holes);
 
-  document.getElementById("hdrScore").textContent = m.n ? `${m.totalStrokes}` : "-";
-  document.getElementById("hdrHoles").textContent = `${m.n} / 18H`;
-  if (m.predScore !== null) {
-    document.getElementById("hdrPred").textContent = m.n < 18 ? `${m.predScore}` : `${m.totalStrokes}`;
-    document.getElementById("hdrRange").textContent = m.n < 18 ? `${m.lowScore} - ${m.highScore}` : `${m.overPar >= 0 ? '+' + m.overPar : m.overPar}`;
+  // Header always reflects active round
+  document.getElementById("hdrScore").textContent = activeMetrics.n ? `${activeMetrics.totalStrokes}` : "-";
+  document.getElementById("hdrHoles").textContent = `${activeMetrics.n} / 18H`;
+  if (activeMetrics.predScore !== null) {
+    document.getElementById("hdrPred").textContent = activeMetrics.n < 18 ? `${activeMetrics.predScore}` : `${activeMetrics.totalStrokes}`;
+    document.getElementById("hdrRange").textContent = activeMetrics.n < 18
+      ? `${activeMetrics.lowScore} - ${activeMetrics.highScore}`
+      : `${activeMetrics.overPar >= 0 ? '+' + activeMetrics.overPar : activeMetrics.overPar}`;
   } else {
     document.getElementById("hdrPred").textContent = "-";
     document.getElementById("hdrRange").textContent = "-";
   }
-  document.getElementById("hdrPutt").textContent = m.avgPutt !== null ? m.avgPutt.toFixed(2) : "-";
-  if (m.puttDiffAvg !== null) {
-    const sign = m.puttDiffAvg > 0 ? "+" : "";
-    document.getElementById("hdrPuttDiff").textContent = `目標差 ${sign}${m.puttDiffAvg.toFixed(2)}`;
+  document.getElementById("hdrPutt").textContent = activeMetrics.avgPutt !== null ? activeMetrics.avgPutt.toFixed(2) : "-";
+  if (activeMetrics.puttDiffAvg !== null) {
+    const sign = activeMetrics.puttDiffAvg > 0 ? "+" : "";
+    document.getElementById("hdrPuttDiff").textContent = `目標差 ${sign}${activeMetrics.puttDiffAvg.toFixed(2)}`;
   } else {
     document.getElementById("hdrPuttDiff").textContent = "目標差 -";
   }
 
-  document.getElementById("analyticsTargetTitle").textContent =
-    sharedViewRound !== null ? `共有: ${active.course}`
-    : (reviewDraft !== null ? `過去: ${active.course}` : `現在: ${active.course}`);
-  document.getElementById("analyticsTargetDate").textContent = active.date || "";
-
-  const memoBox = document.getElementById("analyticsMemoBox");
-  if (active.memo && active.memo.trim()) {
-    memoBox.style.display = "block";
-    memoBox.textContent = active.memo;
+  // Sync Scope UI
+  const targetSel = document.getElementById("scopeTargetSelect");
+  const periodSel = document.getElementById("scopePeriodSelect");
+  if (sharedViewRound !== null) {
+    targetSel.value = "round";
+    targetSel.disabled = true;
+    periodSel.disabled = true;
   } else {
-    memoBox.style.display = "none";
+    targetSel.disabled = false;
+    targetSel.value = state.analyticsScopeTarget;
+    periodSel.value = state.analyticsScopePeriod;
+    periodSel.disabled = (state.analyticsScopeTarget === "round");
   }
 
-  document.getElementById("stOutScore").textContent = m.outHalf.count ? `${m.outHalf.strokes}` : "-";
-  document.getElementById("stOutSub").textContent = m.outHalf.count
-    ? `Par差 ${m.outHalf.diff >= 0 ? '+' + m.outHalf.diff : m.outHalf.diff} / パット ${m.outHalf.putts}`
-    : "-";
+  const isSingleRound = (state.analyticsScopeTarget === "round" || sharedViewRound !== null);
+  const scopedRounds = getScopedRounds();
+  const combinedHoles = scopedRounds.flatMap(r => r.holes || []);
+  const m = calcMetrics(combinedHoles);
 
-  document.getElementById("stInScore").textContent = m.inHalf.count ? `${m.inHalf.strokes}` : "-";
-  document.getElementById("stInSub").textContent = m.inHalf.count
-    ? `Par差 ${m.inHalf.diff >= 0 ? '+' + m.inHalf.diff : m.inHalf.diff} / パット ${m.inHalf.putts}`
-    : "-";
+  if (isSingleRound) {
+    document.getElementById("analyticsTargetTitle").textContent =
+      sharedViewRound !== null ? `共有: ${active.course}`
+      : `${active.course} (${active.date || ""})`;
+  } else if (state.analyticsScopeTarget === "course") {
+    document.getElementById("analyticsTargetTitle").textContent = `コース累計: ${active.course}`;
+  } else {
+    document.getElementById("analyticsTargetTitle").textContent = `全ラウンド累計`;
+  }
 
-  document.getElementById("scorecardWrap").innerHTML = renderScorecardTable(active.holes);
+  const memoBox = document.getElementById("analyticsMemoBox");
+  const halfRow = document.getElementById("halfSummaryRow");
+  const aggBox = document.getElementById("aggregateSummaryBox");
+  const scWrap = document.getElementById("scorecardWrap");
+
+  if (isSingleRound) {
+    if (active.memo && active.memo.trim()) {
+      memoBox.style.display = "block";
+      memoBox.textContent = active.memo;
+    } else {
+      memoBox.style.display = "none";
+    }
+    halfRow.style.display = "grid";
+    aggBox.style.display = "none";
+    scWrap.style.display = "block";
+
+    document.getElementById("stOutScore").textContent = m.outHalf && m.outHalf.count ? `${m.outHalf.strokes}` : "-";
+    document.getElementById("stOutSub").textContent = m.outHalf && m.outHalf.count
+      ? `Par差 ${m.outHalf.diff >= 0 ? '+' + m.outHalf.diff : m.outHalf.diff} / パット ${m.outHalf.putts}`
+      : "-";
+
+    document.getElementById("stInScore").textContent = m.inHalf && m.inHalf.count ? `${m.inHalf.strokes}` : "-";
+    document.getElementById("stInSub").textContent = m.inHalf && m.inHalf.count
+      ? `Par差 ${m.inHalf.diff >= 0 ? '+' + m.inHalf.diff : m.inHalf.diff} / パット ${m.inHalf.putts}`
+      : "-";
+
+    scWrap.innerHTML = renderScorecardTable(active.holes);
+  } else {
+    memoBox.style.display = "none";
+    halfRow.style.display = "none";
+    aggBox.style.display = "block";
+    scWrap.style.display = "none";
+
+    const full18 = scopedRounds.filter(r => r.holes.filter(h => h.strokes !== null).length === 18);
+    document.getElementById("aggRoundsCnt").textContent = `${scopedRounds.length}件`;
+    document.getElementById("aggHolesCnt").textContent = `計 ${m.n}H`;
+    if (full18.length) {
+      const totals = full18.map(r => r.holes.reduce((a, b) => a + (b.strokes || 0), 0));
+      const avg = (totals.reduce((a, b) => a + b, 0) / totals.length).toFixed(1);
+      const best = Math.min(...totals);
+      document.getElementById("aggAvgScore").textContent = avg;
+      document.getElementById("aggBestScore").textContent = `ベスト ${best}`;
+    } else {
+      document.getElementById("aggAvgScore").textContent = "-";
+      document.getElementById("aggBestScore").textContent = "18Hデータなし";
+    }
+    document.getElementById("aggAvgPutt").textContent = m.avgPutt !== null ? m.avgPutt.toFixed(2) : "-";
+    document.getElementById("aggPuttSub").textContent = m.puttDiffAvg !== null
+      ? `目標差 ${m.puttDiffAvg > 0 ? '+' : ''}${m.puttDiffAvg.toFixed(2)}`
+      : "-";
+  }
 
   renderDistChart(m.bins, m.n);
 
@@ -1554,13 +1695,13 @@ function renderHeaderAndAnalytics() {
       : "-";
   });
 
-  renderFanHeatmap(active.holes);
+  renderFanHeatmap(combinedHoles);
   renderTrendChart();
 }
 
 function renderDistChart(bins, totalPlayed) {
   const svg = document.getElementById("distSvg");
-  const labels = ["アンダー", "Par", "+1", "+2", "+3", "+4-"];
+  const labels = ["アンダー", "Par", "ボギー", "ダボ", "トリ", "+4〜"];
   const colors = ["#0284c7", "#0f766e", "#65a30d", "#d97706", "#ea580c", "#dc2626"];
   const maxVal = Math.max(4, ...bins);
   const w = 360, h = 190;
@@ -1591,7 +1732,7 @@ function renderDistChart(bins, totalPlayed) {
       out += `<rect x="${cx - barW / 2}" y="${padT + plotH - 4}" width="${barW}" height="4" rx="2" fill="none" stroke="#cbd5e1" stroke-dasharray="3,2"/>`;
       out += `<text x="${cx}" y="${padT + plotH - 8}" font-size="10" fill="#9ca3af" text-anchor="middle">0</text>`;
     }
-    out += `<text x="${cx}" y="${h - 10}" font-size="10" font-weight="700" fill="#374151" text-anchor="middle">${labels[i]}</text>`;
+    out += `<text x="${cx}" y="${h - 10}" font-size="9.5" font-weight="800" fill="#374151" text-anchor="middle">${labels[i]}</text>`;
   });
 
   svg.innerHTML = out;
@@ -1600,39 +1741,97 @@ function renderDistChart(bins, totalPlayed) {
 function renderTrendChart() {
   const card = document.getElementById("trendCard");
   const svg = document.getElementById("trendSvg");
-  const fullRounds = [...state.history]
-    .filter(r => r.holesPlayed === 18)
-    .reverse()
-    .slice(-12);
+  const metric = state.trendMetric || "score";
+  document.getElementById("trendMetricSelect").value = metric;
 
-  document.getElementById("trendCountLbl").textContent = `${fullRounds.length}件`;
-  if (fullRounds.length < 2) {
+  const active = getActiveRound();
+  let pool = [...state.history].filter(r => r.holesPlayed === 18);
+  if (state.analyticsScopeTarget === "course") {
+    pool = pool.filter(r => r.course === active.course);
+  }
+  if (state.analyticsScopeTarget !== "round") {
+    pool = filterRoundsByPeriod(pool, state.analyticsScopePeriod);
+  }
+
+  const rounds = pool.reverse().slice(-12);
+  if (rounds.length < 2) {
     card.style.display = "none";
     return;
   }
   card.style.display = "block";
 
-  const scores = fullRounds.map(r => r.totalStrokes);
-  const minS = Math.min(...scores) - 3;
-  const maxS = Math.max(...scores) + 3;
-  const span = Math.max(6, maxS - minS);
+  const titleMap = {
+    score: "上達の推移（トータルスコア）",
+    putt: "上達の推移（平均パット数）",
+    tee_miss: "上達の推移（ティーミス率 %）",
+    double_plus: "上達の推移（ダボ以上ホール数）"
+  };
+  document.getElementById("trendTitleText").textContent = titleMap[metric] || "上達の推移";
 
-  const w = 360, h = 165;
-  const padL = 30, padR = 16, padT = 22, padB = 28;
+  const isObOrDuff = (t) => t === "dr_ob" || t === "left_ob" || t === "right_ob" || t === "dr_duff";
+
+  const dataPoints = rounds.map(r => {
+    const holes = r.holes || [];
+    let val = null;
+    let label = "-";
+
+    if (metric === "score") {
+      val = r.totalStrokes;
+      label = `${val}`;
+    } else if (metric === "putt") {
+      const pHoles = holes.filter(h => h.putts !== null);
+      if (pHoles.length) {
+        val = pHoles.reduce((a, b) => a + b.putts, 0) / pHoles.length;
+        label = val.toFixed(2);
+      }
+    } else if (metric === "tee_miss") {
+      const drHoles = holes.filter(h => h.tee && h.tee !== "no_dr");
+      if (drHoles.length) {
+        const miss = drHoles.filter(h => isObOrDuff(h.tee)).length;
+        val = Math.round((miss / drHoles.length) * 100);
+        label = `${val}%`;
+      }
+    } else if (metric === "double_plus") {
+      const played = holes.filter(h => h.strokes !== null);
+      if (played.length) {
+        val = played.filter(h => (h.strokes - h.par) >= 2).length;
+        label = `${val}`;
+      }
+    }
+
+    return { val, label, date: (r.date || "").slice(5) };
+  }).filter(d => d.val !== null);
+
+  if (dataPoints.length < 2) {
+    svg.innerHTML = `<text x="180" y="85" font-size="12" fill="#9ca3af" text-anchor="middle">この指標の比較データが2件未満です</text>`;
+    return;
+  }
+
+  const vals = dataPoints.map(d => d.val);
+  const rawMin = Math.min(...vals);
+  const rawMax = Math.max(...vals);
+  const pad = metric === "putt" ? 0.2 : (metric === "tee_miss" ? 8 : 2);
+  const minS = Math.max(0, rawMin - pad);
+  const maxS = rawMax + pad;
+  const span = Math.max(0.4, maxS - minS);
+
+  const w = 360, h = 170;
+  const padL = 34, padR = 16, padT = 24, padB = 28;
   const plotW = w - padL - padR;
   const plotH = h - padT - padB;
 
-  const pts = fullRounds.map((r, i) => {
-    const x = padL + (plotW * i) / (fullRounds.length - 1);
-    const y = padT + plotH - ((r.totalStrokes - minS) / span) * plotH;
-    return { x, y, score: r.totalStrokes, date: (r.date || "").slice(5) };
+  const pts = dataPoints.map((d, i) => {
+    const x = padL + (plotW * i) / (dataPoints.length - 1);
+    const y = padT + plotH - ((d.val - minS) / span) * plotH;
+    return { x, y, label: d.label, date: d.date };
   });
 
   let out = "";
-  [minS, Math.round((minS + maxS) / 2), maxS].forEach(val => {
-    const y = padT + plotH - ((val - minS) / span) * plotH;
+  [minS, (minS + maxS) / 2, maxS].forEach(v => {
+    const y = padT + plotH - ((v - minS) / span) * plotH;
+    const axisTxt = metric === "putt" ? v.toFixed(1) : `${Math.round(v)}`;
     out += `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#e5e7eb" stroke-width="1"/>`;
-    out += `<text x="${padL - 5}" y="${y + 4}" font-size="10" fill="#9ca3af" text-anchor="end">${val}</text>`;
+    out += `<text x="${padL - 5}" y="${y + 4}" font-size="10" fill="#9ca3af" text-anchor="end">${axisTxt}</text>`;
   });
 
   const poly = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
@@ -1640,7 +1839,7 @@ function renderTrendChart() {
 
   pts.forEach(p => {
     out += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="#0f766e" stroke="#ffffff" stroke-width="1.5"/>`;
-    out += `<text x="${p.x.toFixed(1)}" y="${p.y - 8}" font-size="11" font-weight="800" fill="#111827" text-anchor="middle">${p.score}</text>`;
+    out += `<text x="${p.x.toFixed(1)}" y="${p.y - 8}" font-size="10.5" font-weight="800" fill="#111827" text-anchor="middle">${p.label}</text>`;
     out += `<text x="${p.x.toFixed(1)}" y="${h - 8}" font-size="9" font-weight="700" fill="#6b7280" text-anchor="middle">${p.date}</text>`;
   });
 
@@ -1708,7 +1907,7 @@ function checkIncomingShareParam() {
     sharedViewRound = decoded;
     initCourseSelect();
     renderAll();
-    switchTab('analytics', document.querySelectorAll('.nav-tab')[1]);
+    switchTab('analytics');
   }
 }
 
@@ -1901,18 +2100,19 @@ function applyOcrResult() {
     holesPlayed: m.n,
     totalStrokes: m.totalStrokes,
     totalPutts: m.totalPutts,
-    outStrokes: m.outHalf.strokes,
-    inStrokes: m.inHalf.strokes,
+    outStrokes: m.outHalf ? m.outHalf.strokes : 0,
+    inStrokes: m.inHalf ? m.inHalf.strokes : 0,
     holes: JSON.parse(JSON.stringify(ocrDraftHoles))
   };
   state.history.unshift(entry);
   reviewDraft = JSON.parse(JSON.stringify(entry));
   sharedViewRound = null;
+  state.analyticsScopeTarget = "round";
   saveState();
   initCourseSelect();
   renderAll();
   closeOcrModal();
-  switchTab('analytics', document.querySelectorAll('.nav-tab')[1]);
+  switchTab('analytics');
 }
 
 function closeOcrModal() {
@@ -1935,8 +2135,8 @@ function saveRoundToHistory() {
     holesPlayed: m.n,
     totalStrokes: m.totalStrokes,
     totalPutts: m.totalPutts,
-    outStrokes: m.outHalf.strokes,
-    inStrokes: m.inHalf.strokes,
+    outStrokes: m.outHalf ? m.outHalf.strokes : 0,
+    inStrokes: m.inHalf ? m.inHalf.strokes : 0,
     holes: JSON.parse(JSON.stringify(state.currentRound.holes))
   };
   state.history.unshift(entry);
@@ -1952,11 +2152,12 @@ function saveRoundToHistory() {
   state.undoStack = [];
   reviewDraft = JSON.parse(JSON.stringify(entry));
   sharedViewRound = null;
+  state.analyticsScopeTarget = "round";
 
   saveState();
   initCourseSelect();
   renderAll();
-  switchTab('analytics', document.querySelectorAll('.nav-tab')[1]);
+  switchTab('analytics');
 }
 
 function startNewRound() {
@@ -1982,14 +2183,15 @@ function openHistoryRound(id, mode) {
   if (!found) return;
   reviewDraft = JSON.parse(JSON.stringify(found));
   sharedViewRound = null;
+  state.analyticsScopeTarget = "round";
   state.curHoleIdx = 0;
   state.undoStack = [];
   initCourseSelect();
   renderAll();
   if (mode === "edit") {
-    switchTab('input', document.querySelectorAll('.nav-tab')[0]);
+    switchTab('input');
   } else {
-    switchTab('analytics', document.querySelectorAll('.nav-tab')[1]);
+    switchTab('analytics');
   }
 }
 
@@ -2004,8 +2206,8 @@ function saveEditedHistory() {
   reviewDraft.holesPlayed = m.n;
   reviewDraft.totalStrokes = m.totalStrokes;
   reviewDraft.totalPutts = m.totalPutts;
-  reviewDraft.outStrokes = m.outHalf.strokes;
-  reviewDraft.inStrokes = m.inHalf.strokes;
+  reviewDraft.outStrokes = m.outHalf ? m.outHalf.strokes : 0;
+  reviewDraft.inStrokes = m.inHalf ? m.inHalf.strokes : 0;
 
   state.history[idx] = JSON.parse(JSON.stringify(reviewDraft));
   saveState();
@@ -2099,11 +2301,13 @@ function exportBackupJson() {
   URL.revokeObjectURL(url);
 }
 
-function switchTab(name, btnEl) {
+function switchTab(name) {
   document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
   document.getElementById(`tab-${name}`).classList.add("active");
-  document.querySelectorAll(".nav-tab").forEach(b => b.classList.remove("active"));
-  btnEl.classList.add("active");
+  document.querySelectorAll(".top-tab-btn").forEach(b => b.classList.remove("active"));
+  const cap = name.charAt(0).toUpperCase() + name.slice(1);
+  const btn = document.getElementById(`tabBtn${cap}`);
+  if (btn) btn.classList.add("active");
   if (name === "analytics") renderHeaderAndAnalytics();
   if (name === "history") renderHistory();
 }
@@ -2165,6 +2369,16 @@ checkIncomingShareParam();
     document.getElementById("authModal").classList.remove("open");
   };
 
+  window.handleCloudPillClick = function() {
+    if (currentUser) {
+      if (confirm("ログアウトしますか？")) {
+        window.cloudLogout();
+      }
+    } else {
+      window.openAuthModal();
+    }
+  };
+
   window.cloudSignup = async function() {
     const rawId = document.getElementById("authIdInput").value;
     const pass = document.getElementById("authPassInput").value;
@@ -2211,6 +2425,9 @@ checkIncomingShareParam();
       await setDoc(ref, {
         courses: state.courses,
         fanHeatmapMode: state.fanHeatmapMode,
+        analyticsScopeTarget: state.analyticsScopeTarget,
+        analyticsScopePeriod: state.analyticsScopePeriod,
+        trendMetric: state.trendMetric,
         currentRound: state.currentRound,
         curHoleIdx: state.curHoleIdx,
         history: state.history,
@@ -2235,6 +2452,9 @@ checkIncomingShareParam();
         const cloudData = snap.data();
         if (Array.isArray(cloudData.courses)) state.courses = cloudData.courses;
         if (cloudData.fanHeatmapMode) state.fanHeatmapMode = cloudData.fanHeatmapMode;
+        if (cloudData.analyticsScopeTarget) state.analyticsScopeTarget = cloudData.analyticsScopeTarget;
+        if (cloudData.analyticsScopePeriod) state.analyticsScopePeriod = cloudData.analyticsScopePeriod;
+        if (cloudData.trendMetric) state.trendMetric = cloudData.trendMetric;
         if (cloudData.currentRound) state.currentRound = cloudData.currentRound;
         if (typeof cloudData.curHoleIdx === "number") state.curHoleIdx = cloudData.curHoleIdx;
         if (Array.isArray(cloudData.history)) state.history = cloudData.history;
@@ -2261,16 +2481,12 @@ checkIncomingShareParam();
 
   onAuthStateChanged(auth, async (user) => {
     currentUser = user;
-    const banner = document.getElementById("authBanner");
-    const statusEl = document.getElementById("authStatusText");
-    const actionBtn = document.getElementById("authActionBtn");
+    const pillBtn = document.getElementById("cloudPillBtn");
 
     if (user) {
       const displayId = (user.email || "").replace("@golf-score-analysis.local", "");
-      banner.classList.add("connected");
-      statusEl.textContent = `☁️ ${displayId}`;
-      actionBtn.textContent = "ログアウト";
-      actionBtn.onclick = window.cloudLogout;
+      pillBtn.classList.add("connected");
+      pillBtn.textContent = `☁️${displayId}`;
 
       try {
         const ref = doc(db, "users", user.uid);
@@ -2279,6 +2495,9 @@ checkIncomingShareParam();
           const cloudData = snap.data();
           if (Array.isArray(cloudData.courses) && cloudData.courses.length) state.courses = cloudData.courses;
           if (cloudData.fanHeatmapMode) state.fanHeatmapMode = cloudData.fanHeatmapMode;
+          if (cloudData.analyticsScopeTarget) state.analyticsScopeTarget = cloudData.analyticsScopeTarget;
+          if (cloudData.analyticsScopePeriod) state.analyticsScopePeriod = cloudData.analyticsScopePeriod;
+          if (cloudData.trendMetric) state.trendMetric = cloudData.trendMetric;
           if (cloudData.currentRound) state.currentRound = cloudData.currentRound;
           if (typeof cloudData.curHoleIdx === "number") state.curHoleIdx = cloudData.curHoleIdx;
           if (Array.isArray(cloudData.history)) state.history = cloudData.history;
@@ -2293,10 +2512,8 @@ checkIncomingShareParam();
         updateSyncStatusUI(`接続エラー: ${e.message}`, true);
       }
     } else {
-      banner.classList.remove("connected");
-      statusEl.textContent = "☁️ 未接続";
-      actionBtn.textContent = "ログイン";
-      actionBtn.onclick = window.openAuthModal;
+      pillBtn.classList.remove("connected");
+      pillBtn.textContent = "☁️未接続";
       updateSyncStatusUI("未ログイン");
     }
   });
