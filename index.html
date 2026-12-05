@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Golf Score & Analytics v4.6</title>
+<title>Golf Score & Analytics v4.7</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root {
@@ -855,19 +855,19 @@
     </div>
 
     <div class="card">
-      <div class="card-title"><span>1stパット（回数と目標との差）</span></div>
+      <div class="card-title"><span>1stパット</span><div class="mode-pills"><button class="mode-pill-btn" id="puttModeDiffBtn" onclick="setPuttMode('diff')">打数</button><button class="mode-pill-btn" id="puttModeCountBtn" onclick="setPuttMode('count')">回数</button></div></div>
       <div class="chart-wrap"><svg id="puttGreenSvg" viewBox="0 0 360 150" style="width:100%;height:auto"></svg></div>
     </div>
 
     <!-- Priority 4 (Auxiliary): Tee Shot Breakdown & Heatmap -->
     <div class="card">
       <div class="card-title">
-        <span id="fanHeatmapTitle">ティーショット別スコア（回数・%）</span>
+        <span id="fanHeatmapTitle">ティーショット別スコア（回数・%）</span><div class="mode-pills"><button class="mode-pill-btn" id="fanModeCountBtn" onclick="setFanMode('count')">回数</button><button class="mode-pill-btn" id="fanModeDiffBtn" onclick="setFanMode('avg_diff')">打数</button></div>
       </div>
       <div class="fan-wrap" style="margin-bottom:0;">
         <svg id="fanHeatmapSvg" class="fan-svg" viewBox="0 0 360 202"></svg>
       </div>
-      <div style="font-size:11px;color:#475569;margin-top:6px;line-height:1.5;">色の濃さ＝回数（多いほど濃い）／下段の「+○打」＝その打ち方だったホールの平均プラス打数</div>
+      <div id="fanLegend" style="font-size:11px;color:#475569;margin-top:6px;line-height:1.5;"></div>
     </div>
 
       </section>
@@ -1174,6 +1174,7 @@ function saveState() {
     const toSave = {
       courses: state.courses,
       fanHeatmapMode: state.fanHeatmapMode,
+        puttGreenMode: state.puttGreenMode,
       parAnalysisMode: state.parAnalysisMode,
       analyticsScopeTarget: state.analyticsScopeTarget,
       analyticsScopePeriod: state.analyticsScopePeriod,
@@ -1525,6 +1526,9 @@ function getDiffHeatColor(avgDiff) {
   return "#ef4444";
 }
 
+function setFanMode(m) { state.fanHeatmapMode = m; saveState(); renderHeaderAndAnalytics(); }
+function setPuttMode(m) { state.puttGreenMode = m; saveState(); renderHeaderAndAnalytics(); }
+
 function renderPuttGreenSummary(holes) {
   const svg = document.getElementById("puttGreenSvg");
   if (!svg) return;
@@ -1534,25 +1538,29 @@ function renderPuttGreenSummary(holes) {
     const hs = holes.filter(h => h.strokes !== null && h.putts !== null && h.firstPutt === k);
     st[k] = { n: hs.length, d: hs.length ? hs.reduce((a, h) => a + h.putts - tg[k], 0) / hs.length : null };
   });
-  const col = d => d === null ? "#e2e8f0" : d <= 0.15 ? "#cfe9d9" : d <= 0.5 ? "#fde7b0" : d <= 0.9 ? "#f8c0b8" : "#e58a7e";
+  const mode = state.puttGreenMode || "diff";
+  const tot = st.near.n + st.mid.n + st.far.n, mx = Math.max(st.near.n, st.mid.n, st.far.n);
+  const col0 = d => d === null ? "#e2e8f0" : d <= 0.15 ? "#cfe9d9" : d <= 0.5 ? "#fde7b0" : d <= 0.9 ? "#f8c0b8" : "#e58a7e";
+  const col = k => mode === "count" ? getCountHeatColor(st[k].n, mx) : col0(st[k].d);
   const dt = k => st[k].d === null ? "-" : (st[k].d > 0 ? "+" : "") + st[k].d.toFixed(2);
   const cy = 62;
-  const z = (k, x, lbl) => `<text x="${x}" y="${cy - 17}" font-size="10" fill="#475569" text-anchor="middle">${lbl}</text><text x="${x}" y="${cy + 3}" font-size="18" font-weight="900" fill="#14281f" text-anchor="middle">${st[k].n}回</text><text x="${x}" y="${cy + 21}" font-size="14" font-weight="900" fill="#14281f" text-anchor="middle">${dt(k)}</text>`;
+  const z = (k, x, lbl) => `<text x="${x}" y="${cy - 17}" font-size="10" fill="#475569" text-anchor="middle">${lbl}</text><text x="${x}" y="${cy + 8}" font-size="22" font-weight="900" fill="#14281f" text-anchor="middle">${mode === "count" ? st[k].n + "回" : dt(k)}</text>${mode === "count" ? `<text x="${x}" y="${cy + 26}" font-size="13" font-weight="800" fill="#14281f" text-anchor="middle">${tot ? Math.round(st[k].n / tot * 100) : 0}%</text>` : ""}`;
   svg.innerHTML = `
-    <ellipse cx="180" cy="${cy}" rx="172" ry="58" fill="${col(st.far.d)}" stroke="#cbd5e1" stroke-width="2"/>
-    <ellipse cx="128" cy="${cy}" rx="120" ry="48" fill="${col(st.mid.d)}" stroke="#cbd5e1" stroke-width="2"/>
-    <ellipse cx="76" cy="${cy}" rx="68" ry="37" fill="${col(st.near.d)}" stroke="#cbd5e1" stroke-width="2"/>
+    <ellipse cx="180" cy="${cy}" rx="172" ry="58" fill="${col("far")}" stroke="#cbd5e1" stroke-width="2"/>
+    <ellipse cx="128" cy="${cy}" rx="120" ry="48" fill="${col("mid")}" stroke="#cbd5e1" stroke-width="2"/>
+    <ellipse cx="76" cy="${cy}" rx="68" ry="37" fill="${col("near")}" stroke="#cbd5e1" stroke-width="2"/>
     <ellipse cx="34" cy="${cy + 9}" rx="5.5" ry="2.8" fill="#1e293b"/>
     <line x1="34" y1="${cy + 9}" x2="34" y2="${cy - 14}" stroke="#0f766e" stroke-width="2.2" stroke-linecap="round"/>
     <polygon points="34,${cy - 14} 47,${cy - 9} 34,${cy - 4}" fill="#0f766e"/>
     ${z("near", 90, "-2m")}${z("mid", 196, "2-8m")}${z("far", 300, "8m-")}
-    <text x="180" y="144" font-size="11" fill="#475569" text-anchor="middle">数字は目標（1・2・3パット）との差　緑＝達成 / 赤＝超過</text>`;
+    <text x="180" y="144" font-size="11" fill="#475569" text-anchor="middle">${mode === "count" ? "色の濃さ＝回数（多いほど濃い）" : "数字は目標（1・2・3パット）との差　緑＝達成 / 赤＝超過"}</text>`;
+  document.getElementById("puttModeDiffBtn").classList.toggle("active", mode !== "count");
+  document.getElementById("puttModeCountBtn").classList.toggle("active", mode === "count");
 }
-
 function renderFanHeatmap(holes) {
-  const isAvgMode = false;
+  const isAvgMode = state.fanHeatmapMode === "avg_diff";
   document.getElementById("fanHeatmapTitle").textContent =
-    "ティーショットの分布（色＝回数）";
+    (isAvgMode ? "ティーショット別スコア（平均プラス打数）" : "ティーショットの分布（回数）");
 
   const svg = document.getElementById("fanHeatmapSvg");
   const cx = 180, cy = 192;
@@ -1593,20 +1601,19 @@ function renderFanHeatmap(holes) {
     const midA = (z.a1 + z.a2) / 2;
     const lp = polarToXY(cx, cy, (rInner + rOuter) / 2 + 2, midA);
     const fill = isAvgMode ? getDiffHeatColor(st.avgDiff) : getCountHeatColor(st.cnt, maxCnt);
-    const valTxt = `${st.cnt}回(${st.pct}%)`;
     const dTxt = st.avgDiff !== null ? `${st.avgDiff >= 0 ? "+" : ""}${st.avgDiff.toFixed(1)}打` : "-";
+    const valTxt = isAvgMode ? dTxt : `${st.cnt}回(${st.pct}%)`;
 
     out += `<path d="${d}" fill="${fill}" stroke="#cbd5e1" stroke-width="2"/>`;
     out += `<text class="fan-lbl" x="${lp.x.toFixed(1)}" y="${(lp.y - 7).toFixed(1)}" font-size="11" fill="${z.txt}">${z.label}</text>`;
-    out += `<text class="fan-sub" x="${lp.x.toFixed(1)}" y="${(lp.y + 8).toFixed(1)}" font-size="10" fill="#111827">${valTxt}</text>`;
-    out += `<text class="fan-sub" x="${lp.x.toFixed(1)}" y="${(lp.y + 23).toFixed(1)}" font-size="14" font-weight="900" fill="#111827">${dTxt}</text>`;
+    out += `<text class="fan-sub" x="${lp.x.toFixed(1)}" y="${(lp.y + 11).toFixed(1)}" font-size="13" font-weight="900" fill="#111827">${valTxt}</text>`;
   });
 
   const duffSt = statsMap["dr_duff"];
   const duffPath = ringSectorPath(cx, cy, rCenter, rInner, 185, 355);
   const duffPos = polarToXY(cx, cy, (rCenter + rInner) / 2, 270);
   const duffFill = isAvgMode ? getDiffHeatColor(duffSt.avgDiff) : getCountHeatColor(duffSt.cnt, maxCnt);
-  const duffVal = `${duffSt.cnt}回 ${duffSt.avgDiff !== null ? (duffSt.avgDiff >= 0 ? "+" : "") + duffSt.avgDiff.toFixed(1) : "-"}`;
+  const duffVal = isAvgMode ? (duffSt.avgDiff !== null ? `${duffSt.avgDiff >= 0 ? "+" : ""}${duffSt.avgDiff.toFixed(1)}打` : "-") : `${duffSt.cnt}回(${duffSt.pct}%)`;
   out += `<path d="${duffPath}" fill="${duffFill}" stroke="#cbd5e1" stroke-width="2"/>`;
   out += `<text class="fan-lbl" x="${duffPos.x.toFixed(1)}" y="${(duffPos.y - 7).toFixed(1)}" font-size="11" fill="#92400e">チョロ</text>`;
   out += `<text class="fan-sub" x="${duffPos.x.toFixed(1)}" y="${(duffPos.y + 7).toFixed(1)}" font-size="11" fill="#111827">${duffVal}</text>`;
@@ -1614,12 +1621,16 @@ function renderFanHeatmap(holes) {
   const noDrSt = statsMap["no_dr"];
   const hubPath = ringSectorPath(cx, cy, 0, rCenter, 180, 360);
   const noDrFill = isAvgMode ? getDiffHeatColor(noDrSt.avgDiff) : getCountHeatColor(noDrSt.cnt, maxCnt);
-  const noDrVal = `${noDrSt.cnt}回 ${noDrSt.avgDiff !== null ? (noDrSt.avgDiff >= 0 ? "+" : "") + noDrSt.avgDiff.toFixed(1) : "-"}`;
+  const noDrVal = isAvgMode ? (noDrSt.avgDiff !== null ? `${noDrSt.avgDiff >= 0 ? "+" : ""}${noDrSt.avgDiff.toFixed(1)}打` : "-") : `${noDrSt.cnt}回`;
   out += `<path d="${hubPath}" fill="${noDrFill}" stroke="#cbd5e1" stroke-width="2"/>`;
   out += `<text class="fan-lbl" x="${cx}" y="${cy - 25}" font-size="10" fill="#334155">DR不使用</text>`;
   out += `<text class="fan-sub" x="${cx}" y="${cy - 11}" font-size="11" fill="#111827">${noDrVal}</text>`;
 
   svg.innerHTML = out;
+  document.getElementById("fanModeCountBtn").classList.toggle("active", !isAvgMode);
+  document.getElementById("fanModeDiffBtn").classList.toggle("active", isAvgMode);
+  const lg = document.getElementById("fanLegend");
+  if (lg) lg.textContent = isAvgMode ? "色＝平均プラス打数（赤いほど多く叩いている）" : "色の濃さ＝回数（多いほど濃い）";
 }
 
 function renderHoleGrid() {
@@ -3099,6 +3110,7 @@ checkIncomingShareParam();
       await setDoc(ref, {
         courses: state.courses,
         fanHeatmapMode: state.fanHeatmapMode,
+        puttGreenMode: state.puttGreenMode,
         parAnalysisMode: state.parAnalysisMode,
         analyticsScopeTarget: state.analyticsScopeTarget,
         analyticsScopePeriod: state.analyticsScopePeriod,
@@ -3127,6 +3139,7 @@ checkIncomingShareParam();
         const cloudData = snap.data();
         if (Array.isArray(cloudData.courses)) state.courses = cloudData.courses;
         if (cloudData.fanHeatmapMode) state.fanHeatmapMode = cloudData.fanHeatmapMode;
+        if (cloudData.puttGreenMode) state.puttGreenMode = cloudData.puttGreenMode;
         if (cloudData.parAnalysisMode) state.parAnalysisMode = cloudData.parAnalysisMode;
         if (cloudData.analyticsScopeTarget) state.analyticsScopeTarget = cloudData.analyticsScopeTarget;
         if (cloudData.analyticsScopePeriod) state.analyticsScopePeriod = cloudData.analyticsScopePeriod;
@@ -3171,6 +3184,7 @@ checkIncomingShareParam();
           const cloudData = snap.data();
           if (Array.isArray(cloudData.courses) && cloudData.courses.length) state.courses = cloudData.courses;
           if (cloudData.fanHeatmapMode) state.fanHeatmapMode = cloudData.fanHeatmapMode;
+          if (cloudData.puttGreenMode) state.puttGreenMode = cloudData.puttGreenMode;
           if (cloudData.parAnalysisMode) state.parAnalysisMode = cloudData.parAnalysisMode;
           if (cloudData.analyticsScopeTarget) state.analyticsScopeTarget = cloudData.analyticsScopeTarget;
           if (cloudData.analyticsScopePeriod) state.analyticsScopePeriod = cloudData.analyticsScopePeriod;
