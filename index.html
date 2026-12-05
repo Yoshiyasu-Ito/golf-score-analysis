@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Golf Score & Analytics v3.8</title>
+<title>Golf Score & Analytics v4.6</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root {
@@ -123,9 +123,13 @@
   }
   .review-bar.active { display: flex; }
 
-  main { padding: 12px; max-width: 540px; margin: 0 auto; }
+  main { padding: 12px; max-width: 540px; margin: 0 auto; min-height: calc(100vh - 110px); }
   .section { display: none; }
-  .section.active { display: block; }
+  .section.active { display: block; animation: fadeTab 0.16s ease-out; }
+  @keyframes fadeTab {
+    from { opacity: 0.55; }
+    to { opacity: 1; }
+  }
 
   .card {
     background: var(--card);
@@ -237,7 +241,7 @@
     justify-content: space-between;
     align-items: center;
     gap: 8px;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
   }
   .hole-title-wrap {
     display: flex;
@@ -263,10 +267,10 @@
     grid-template-columns: 74px 1fr 74px;
     gap: 8px;
     align-items: stretch;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
   }
   .pm-btn {
-    min-height: 62px;
+    min-height: 58px;
     border-radius: 12px;
     border: 2px solid var(--border);
     background: #f8fafc;
@@ -291,7 +295,7 @@
     border-color: var(--primary);
   }
   .pm-main-val {
-    font-size: 36px;
+    font-size: 34px;
     font-weight: 900;
     color: var(--text);
     line-height: 1;
@@ -306,57 +310,32 @@
     border-radius: 6px;
   }
 
-  .btn-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .btn-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 
-  .tap-btn {
-    min-height: 50px;
-    border-radius: 12px;
-    border: 2px solid var(--border);
-    background: #fff;
-    font-size: 14px;
-    font-weight: 800;
-    color: var(--text);
-    cursor: pointer;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 4px 2px;
-  }
-  .tap-btn:active { opacity: 0.8; }
-  .tap-btn .sub-txt { font-size: 10px; font-weight: 700; color: var(--muted); margin-top: 2px; }
-  .tap-btn.selected {
-    background: var(--primary);
-    border-color: var(--primary);
-    color: #fff;
-  }
-  .tap-btn.selected .sub-txt { color: rgba(255,255,255,0.9); }
-
-  /* Fan Tee Shot SVG */
+  /* Interactive SVG Illustrations (Right-Handed Circular Green & Tee Shot Fan) */
   .fan-wrap {
     width: 100%;
     max-width: 380px;
-    margin: 0 auto 2px auto;
+    margin: 0 auto 10px auto;
   }
-  svg.fan-svg {
+  svg.fan-svg, svg.putt-svg {
     width: 100%;
     height: auto;
     display: block;
     overflow: visible;
   }
-  .fan-seg {
+  .fan-seg, .putt-zone {
     cursor: pointer;
     transition: opacity 0.12s;
   }
-  .fan-seg:active { opacity: 0.75; }
-  .fan-lbl {
+  .fan-seg:active, .putt-zone:active { opacity: 0.78; }
+  .fan-lbl, .putt-lbl {
     pointer-events: none;
     font-weight: 900;
     text-anchor: middle;
     dominant-baseline: central;
   }
-  .fan-sub {
+  .fan-sub, .putt-sub {
     pointer-events: none;
     font-weight: 800;
     text-anchor: middle;
@@ -367,7 +346,7 @@
     display: grid;
     grid-template-columns: 1fr 2fr;
     gap: 10px;
-    margin-top: 14px;
+    margin-top: 12px;
   }
   .action-btn {
     min-height: 50px;
@@ -379,8 +358,9 @@
   }
   .btn-undo { background: #e5e7eb; color: #374151; }
   .btn-next { background: var(--accent); color: #fff; }
+  .btn-next.finalize { background: var(--primary); }
 
-  /* Analytics Scope Controls */
+  /* Analytics Top-Level Scope Controls */
   .scope-bar {
     display: grid;
     grid-template-columns: 1.3fr 1fr;
@@ -389,11 +369,11 @@
   }
   .scope-select {
     width: 100%;
-    padding: 7px 8px;
+    padding: 8px 9px;
     border-radius: 8px;
-    border: 1px solid var(--border);
+    border: 1.5px solid #cbd5e1;
     background: #f8fafc;
-    font-size: 12px;
+    font-size: 12.5px;
     font-weight: 800;
     color: #1e293b;
   }
@@ -449,9 +429,51 @@
   .sc-triple { background: #fee2e2; color: #991b1b; font-weight: 900; }
   .sc-quad   { background: #b91c1c; color: #ffffff; font-weight: 900; }
 
-  .chart-wrap { position: relative; padding-top: 6px; }
+  .chart-wrap { position: relative; padding-top: 4px; }
   svg.dist-svg { width: 100%; height: 190px; overflow: visible; }
+  svg.par-bar-svg { width: 100%; height: 162px; overflow: visible; }
+  svg.putt-bar-svg { width: 100%; height: 156px; overflow: visible; }
   svg.trend-svg { width: 100%; height: 170px; overflow: visible; }
+
+  .mode-pills {
+    display: inline-flex;
+    background: #f1f5f9;
+    padding: 2px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    gap: 2px;
+  }
+  .mode-pill-btn {
+    border: none;
+    background: transparent;
+    color: #475569;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 4px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .mode-pill-btn.active {
+    background: var(--primary);
+    color: #ffffff;
+  }
+  .legend-strip {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 800;
+    color: #475569;
+    margin-bottom: 6px;
+  }
+  .legend-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
 
   /* Modal */
   .modal-backdrop {
@@ -529,6 +551,7 @@
     padding: 1px 0;
   }
 
+  /* History Tab: Inline Expandable Scorecard & Live Round Card */
   .hist-item {
     border-bottom: 1px solid #e5e7eb;
     padding: 12px 0;
@@ -539,18 +562,34 @@
     justify-content: space-between;
     align-items: flex-start;
     gap: 8px;
+    cursor: pointer;
+    padding: 4px 6px;
+    border-radius: 8px;
+    transition: background 0.12s;
   }
+  .hist-top:active { background: #f1f5f9; }
+  .hist-item.expanded .hist-top { background: #f8fafc; }
+  .hist-expand-drawer {
+    display: none;
+    margin-top: 8px;
+    padding: 8px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+  }
+  .hist-item.expanded .hist-expand-drawer { display: block; }
   .hist-actions {
     display: flex;
     gap: 6px;
     margin-top: 8px;
     flex-wrap: wrap;
+    align-items: center;
   }
   .mini-btn {
     padding: 6px 10px;
     border-radius: 7px;
     border: 1px solid var(--border);
-    background: #f8fafc;
+    background: #ffffff;
     font-size: 12px;
     font-weight: 800;
     color: #334155;
@@ -558,19 +597,43 @@
   }
   .mini-btn.primary { background: #f0fdfa; border-color: #99f6e4; color: var(--primary); }
   .mini-btn.danger { background: #fef2f2; border-color: #fecaca; color: var(--danger); }
+  .chev-tag {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--primary);
+    background: #f0fdfa;
+    border: 1px solid #ccfbf1;
+    padding: 1px 6px;
+    border-radius: 999px;
+    margin-left: 4px;
+  }
+
+  .hh-leg{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px;color:#475569;padding:2px 2px 8px}
+  .hh-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+  .hh-strip{display:flex;gap:2px;padding:0 14px 12px}.hh-strip i{flex:1;height:10px;border-radius:2px;background:#e2e8f0}
+  .hh-strip .hh-u{background:#7fc79d}.hh-strip .hh-b1{background:#f1c24f}.hh-strip .hh-b2{background:#ee8f84}.hh-strip .hh-b3{background:#c9483a}
+  .hh-grid{display:grid;grid-template-columns:repeat(9,1fr);gap:3px;padding:0 2px}
+  .hh-no{font-size:10px;color:#64748b;text-align:center}
+  .hh-c{position:relative;height:40px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:17px;background:#e2e8f0;color:#475569}
+  .hh-c sub{position:absolute;right:3px;bottom:2px;font-size:10px;font-weight:800;line-height:1;opacity:.9}
+  .hh-leg .hh-u,.hh-c.hh-u{background:#cfe9d9;color:#0b3d28}.hh-leg .hh-b1,.hh-c.hh-b1{background:#fde7b0;color:#5a3b00}
+  .hh-leg .hh-b2,.hh-c.hh-b2{background:#f8c0b8;color:#6b1a10}.hh-leg .hh-b3,.hh-c.hh-b3{background:#e58a7e;color:#3d0b05}
+  .hh-tot{display:flex;align-items:baseline;gap:12px;margin:6px 4px 12px}.hh-tot b{font-size:13px;width:34px}
+  .hh-tot strong{font-size:26px;line-height:1}.hh-tot span{font-size:17px;font-weight:800}.hh-tot u{text-decoration:none;font-size:14px;margin-left:auto}
 </style>
 </head>
 <body>
 
 <header>
   <div class="header-top">
-    <span class="ver-badge">v3.8</span>
+    <span class="ver-badge">v4.3</span>
     <div class="top-tabs">
       <button class="top-tab-btn active" id="tabBtnInput" onclick="switchTab('input')">入力</button>
       <button class="top-tab-btn" id="tabBtnAnalytics" onclick="switchTab('analytics')">分析</button>
       <button class="top-tab-btn" id="tabBtnHistory" onclick="switchTab('history')">履歴</button>
     </div>
-    <button id="cloudPillBtn" class="cloud-pill" onclick="handleCloudPillClick()">☁️未接続</button>
+    <button id="cloudPillBtn" class="cloud-pill" onclick="handleCloudPillClick()">未接続</button>
   </div>
   <div class="summary-strip">
     <div class="sum-item">
@@ -579,7 +642,7 @@
       <div class="sub" id="hdrHoles">0 / 18H</div>
     </div>
     <div class="sum-item">
-      <div class="lbl">18H予測 (±1/H)</div>
+      <div class="lbl">18H予測 (ｱ1/H)</div>
       <div class="val" id="hdrPred">-</div>
       <div class="sub" id="hdrRange">-</div>
     </div>
@@ -596,7 +659,7 @@
   <button onclick="exitReviewMode()" style="padding:5px 10px;border-radius:6px;border:none;background:#38bdf8;color:#0f172a;font-weight:800;font-size:12px;">現在の入力へ</button>
 </div>
 
-<main>
+<main id="swipeContainer">
   <!-- TAB 1: INPUT -->
   <section id="tab-input" class="section active">
     <div class="card" style="padding:10px;">
@@ -630,7 +693,7 @@
 
       <div class="card-title"><span>打数</span></div>
       <div class="pm-box">
-        <button class="pm-btn" onclick="adjustStrokes(-1)">−</button>
+        <button class="pm-btn" onclick="adjustStrokes(-1)">－</button>
         <div class="pm-display" id="strokeDisplayBox">
           <div class="pm-main-val" id="strokeMainVal">-</div>
           <div class="pm-side-tag" id="strokeSideTag">E</div>
@@ -640,31 +703,32 @@
 
       <div class="card-title"><span>パット</span></div>
       <div class="pm-box">
-        <button class="pm-btn" onclick="adjustPutts(-1)">−</button>
+        <button class="pm-btn" onclick="adjustPutts(-1)">－</button>
         <div class="pm-display" id="puttDisplayBox">
           <div class="pm-main-val" id="puttMainVal">-</div>
         </div>
         <button class="pm-btn" onclick="adjustPutts(1)">＋</button>
       </div>
 
-      <div class="card-title"><span>1stパット距離</span></div>
-      <div class="btn-grid-3" id="distBtns" style="margin-bottom:14px;">
-        <button class="tap-btn" data-val="near" onclick="setField('firstPutt','near')">-2m<span class="sub-txt">目標 1</span></button>
-        <button class="tap-btn" data-val="mid" onclick="setField('firstPutt','mid')">2-8m<span class="sub-txt">目標 2</span></button>
-        <button class="tap-btn" data-val="far" onclick="setField('firstPutt','far')">8m-<span class="sub-txt">目標 3</span></button>
+      <div class="card-title">
+        <span>1stパット距離</span>
+        <span id="puttSelectedLabel" style="font-size:12px;color:var(--primary);font-weight:900;">未選択</span>
+      </div>
+      <div class="fan-wrap">
+        <svg id="firstPuttSvg" class="putt-svg" viewBox="0 0 360 144"></svg>
       </div>
 
       <div class="card-title">
         <span>ティーショット</span>
         <span id="teeSelectedLabel" style="font-size:12px;color:var(--primary);font-weight:900;">未選択</span>
       </div>
-      <div class="fan-wrap">
+      <div class="fan-wrap" style="margin-bottom:2px;">
         <svg id="fanTeeSvg" class="fan-svg" viewBox="0 0 360 198"></svg>
       </div>
 
       <div class="nav-actions">
         <button class="action-btn btn-undo" onclick="undoLast()">戻る</button>
-        <button class="action-btn btn-next" onclick="nextHole()">次へ →</button>
+        <button class="action-btn btn-next" id="nextHoleBtn" onclick="nextHole()">次へ →</button>
       </div>
     </div>
 
@@ -674,25 +738,27 @@
       <textarea id="editMemoInput" class="field-inp" rows="2" placeholder="メモ" oninput="updateDraftMeta()"></textarea>
       <div class="btn-grid-2">
         <button class="action-btn" style="background:var(--primary);color:#fff;" onclick="saveEditedHistory()">保存</button>
-        <button class="action-btn btn-undo" onclick="exitReviewMode()">キャンセル</button>
+        <button class="action-btn btn-undo" onclick="exitReviewMode()">現在の入力へ</button>
       </div>
     </div>
   </section>
 
-  <!-- TAB 2: ANALYTICS -->
+  <!-- TAB 2: ANALYTICS (Priority Order: Scope -> Scorecard -> Score Dist -> Par Over-Par Bar Chart -> Tee Shot Aux -> Trend) -->
   <section id="tab-analytics" class="section">
+    <!-- Priority 1 (Most Important): Scope Switcher + Scorecard Table -->
     <div class="card">
       <div class="card-title">
         <span id="analyticsTargetTitle">分析</span>
-        <button class="clear-link" style="background:#f0fdfa;border-color:#99f6e4;color:var(--primary);" onclick="shareCurrentAnalysisUrl()">URL共有</button>
+        
       </div>
 
       <div class="scope-bar" id="analyticsScopeBar">
         <select id="scopeTargetSelect" class="scope-select" onchange="changeAnalyticsScope()">
           <option value="round">このラウンド</option>
-          <option value="course">同コース累計</option>
-          <option value="all">全ラウンド累計</option>
+          <option value="course">コース別集計</option>
+          <option value="all">期間で集計</option>
         </select>
+        <select id="scopeCourseSelect" class="scope-select" style="display:none" onchange="changeAnalyticsScope()"></select>
         <select id="scopePeriodSelect" class="scope-select" onchange="changeAnalyticsScope()">
           <option value="all">全期間</option>
           <option value="1y">直近1年</option>
@@ -702,6 +768,7 @@
 
       <div id="analyticsMemoBox" style="display:none;background:#f8fafc;border-left:3px solid var(--primary);padding:8px 10px;font-size:12px;color:#334155;margin-bottom:10px;"></div>
 
+      <!-- Single-Round OUT/IN Summary -->
       <div class="stat-row" id="halfSummaryRow" style="margin-bottom:10px;">
         <div class="stat-box">
           <div class="k">OUT (1-9H)</div>
@@ -715,6 +782,7 @@
         </div>
       </div>
 
+      <!-- Aggregate Summary (Shown when cumulative scope is selected) -->
       <div id="aggregateSummaryBox" style="display:none;margin-bottom:4px;">
         <div class="stat-row-3">
           <div class="stat-box" style="padding:9px;">
@@ -735,9 +803,11 @@
         </div>
       </div>
 
+      <!-- Golf Network Style Scorecard (Shown for Single Round) -->
       <div id="scorecardWrap"></div>
     </div>
 
+    <!-- Priority 2: Score Distribution -->
     <div class="card">
       <div class="card-title">打数分布（ホール数・割合）</div>
       <div class="chart-wrap">
@@ -745,50 +815,62 @@
       </div>
     </div>
 
-    <div class="card">
-      <div class="card-title">Par別 平均スコア</div>
-      <div class="stat-row-3">
-        <div class="stat-box" style="padding:9px;">
-          <div class="k">Par 3</div>
-          <div class="v" id="stPar3Avg" style="font-size:19px;">-</div>
-          <div class="d" id="stPar3Diff">-</div>
-        </div>
-        <div class="stat-box" style="padding:9px;">
-          <div class="k">Par 4</div>
-          <div class="v" id="stPar4Avg" style="font-size:19px;">-</div>
-          <div class="d" id="stPar4Diff">-</div>
-        </div>
-        <div class="stat-box" style="padding:9px;">
-          <div class="k">Par 5</div>
-          <div class="v" id="stPar5Avg" style="font-size:19px;">-</div>
-          <div class="d" id="stPar5Diff">-</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-title">
-        <span id="fanHeatmapTitle">ティーショット別スコア（回数・%）</span>
-        <button class="clear-link" onclick="toggleFanHeatmapMode()">切替</button>
-      </div>
-      <div class="fan-wrap">
-        <svg id="fanHeatmapSvg" class="fan-svg" viewBox="0 0 360 202"></svg>
-      </div>
-    </div>
-
+    <!-- Priority 5: Multi-Round Trend Card -->
     <div class="card" id="trendCard">
       <div class="card-title">
         <span id="trendTitleText">上達の推移（スコア）</span>
         <select id="trendMetricSelect" onchange="changeTrendMetric(this.value)" style="font-size:11px;font-weight:800;padding:4px 6px;border-radius:6px;border:1px solid var(--border);background:#f8fafc;">
-          <option value="score">トータルスコア</option>
-          <option value="putt">平均パット数</option>
-          <option value="tee_miss">ティーミス率(OB+チョロ)</option>
-          <option value="double_plus">ダボ以上ホール数</option>
+          <option value="score">トータルスコア</option><option value="putt">平均パット数</option><option value="fw_rate">FW・ラフ率</option>
         </select>
       </div>
       <svg id="trendSvg" class="trend-svg" viewBox="0 0 360 170"></svg>
     </div>
-  </section>
+
+    <!-- Priority 3: Par-by-Par & 1st-Putt Distance Companion Analysis (Total vs Breakdown Toggle) -->
+    <div class="card">
+      <div class="card-title">
+        <span>Par別 平均プラス打数</span>
+        <div class="mode-pills" style="display:none;">
+          <button class="mode-pill-btn active" id="parModeTotalBtn" onclick="setParAnalysisMode('total')">合計</button>
+          <button class="mode-pill-btn" id="parModeSplitBtn" onclick="setParAnalysisMode('split')">内訳 (ショット/パット)</button>
+        </div>
+      </div>
+
+      <div id="parSplitLegend" class="legend-strip" style="display:none;">
+        <span><i class="legend-dot" style="background:#0284c7;"></i>パット以外 (ショット+アプローチ)</span>
+        <span><i class="legend-dot" style="background:#f59e0b;"></i>パット目標差</span>
+      </div>
+
+      <div style="font-size:11.5px;font-weight:800;color:#475569;margin-bottom:2px;">Par別 平均プラス打数</div>
+      <div class="chart-wrap">
+        <svg id="parBarSvg" class="par-bar-svg" viewBox="0 0 360 162"></svg>
+      </div>
+
+      <div style="display:none"><div style="font-size:11.5px;font-weight:800;color:#475569;margin:10px 0 2px 0;padding-top:8px;border-top:1px solid #e5e7eb;">1stパット距離別 目標パット差（発生割合%）</div>
+      <div class="chart-wrap">
+        <svg id="puttBarSvg" class="putt-bar-svg" viewBox="0 0 360 156"></svg>
+      </div>
+
+      <div id="paceGapSummary" style="font-size:11.5px;font-weight:800;color:#334155;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:7px 10px;margin-top:6px;line-height:1.45;"></div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>1stパット（回数と目標との差）</span></div>
+      <div class="chart-wrap"><svg id="puttGreenSvg" viewBox="0 0 360 150" style="width:100%;height:auto"></svg></div>
+    </div>
+
+    <!-- Priority 4 (Auxiliary): Tee Shot Breakdown & Heatmap -->
+    <div class="card">
+      <div class="card-title">
+        <span id="fanHeatmapTitle">ティーショット別スコア（回数・%）</span>
+      </div>
+      <div class="fan-wrap" style="margin-bottom:0;">
+        <svg id="fanHeatmapSvg" class="fan-svg" viewBox="0 0 360 202"></svg>
+      </div>
+      <div style="font-size:11px;color:#475569;margin-top:6px;line-height:1.5;">色の濃さ＝回数（多いほど濃い）／下段の「+○打」＝その打ち方だったホールの平均プラス打数</div>
+    </div>
+
+      </section>
 
   <!-- TAB 3: HISTORY -->
   <section id="tab-history" class="section">
@@ -796,21 +878,22 @@
       <div class="card-title">
         <span>現在のラウンド</span>
         <label class="clear-link" style="background:#f0fdfa;border-color:#99f6e4;color:var(--primary);">
-          📷 スクショ読込
+          スクショ読込
           <input type="file" accept="image/*" multiple style="display:none;" onchange="handleOcrFiles(event)">
         </label>
       </div>
       <input id="roundDateInput" class="field-inp" type="date" onchange="updateCurrentMeta()">
       <textarea id="roundMemoInput" class="field-inp" rows="2" placeholder="メモ（天気・地面・気づき）" oninput="updateCurrentMeta()"></textarea>
       <div class="btn-grid-2">
-        <button class="action-btn" style="background:var(--primary);color:#fff;" onclick="saveRoundToHistory()">保存</button>
-        <button class="action-btn btn-undo" onclick="startNewRound()">リセット</button>
+        <button class="action-btn" style="background:var(--primary);color:#fff;" onclick="saveRoundToHistory()">履歴に保存</button>
+        <button class="action-btn btn-undo" onclick="startNewRound()">新規リセット</button>
       </div>
+      <div id="liveRoundQuickBox" style="margin-top:10px;padding-top:10px;border-top:1px solid #e5e7eb;display:none;"></div>
     </div>
 
     <div class="card">
       <div class="card-title">
-        <span>履歴</span>
+        <span>ラウンド履歴（タップでスコア展開）</span>
         <select id="filterCourse" onchange="renderHistory()" style="font-size:12px;padding:4px;border-radius:6px;">
           <option value="ALL">全コース</option>
         </select>
@@ -820,8 +903,11 @@
     </div>
 
     <div class="card">
-      <div class="card-title">クラウド・控え</div>
-      <p id="syncDetailText" style="font-size:12px;color:#374151;margin:0 0 10px 0;line-height:1.5;">未ログイン</p>
+      <div class="card-title">
+        <span>クラウド・控え</span>
+        <button class="clear-link" onclick="reloadDemoData()">デモ再読込</button>
+      </div>
+      <p id="syncDetailText" style="font-size:12px;color:#374151;margin:0 0 10px 0;line-height:1.5;">未ログイン（プレビュー用デモデータ読込済）</p>
       <div class="btn-grid-2">
         <button class="action-btn" style="background:var(--accent);color:#fff;font-size:13px;min-height:44px;" onclick="manualPullCloud()">再取得</button>
         <button class="action-btn btn-undo" style="font-size:13px;min-height:44px;" onclick="exportBackupJson()">JSON控え</button>
@@ -833,7 +919,7 @@
 <!-- AUTH MODAL -->
 <div id="authModal" class="modal-backdrop">
   <div class="modal-card">
-    <h3>☁️ クラウド同期</h3>
+    <h3>クラウド同期</h3>
     <p>半角英数字のIDとパスワード（6文字以上）で同期します。初回は「新規登録」を押してください。</p>
     <input id="authIdInput" class="field-inp" type="text" placeholder="ログインID" autocomplete="username">
     <input id="authPassInput" class="field-inp" type="password" placeholder="パスワード（6文字以上）" autocomplete="current-password">
@@ -848,7 +934,7 @@
 <!-- OCR REVIEW MODAL -->
 <div id="ocrModal" class="modal-backdrop">
   <div class="modal-card">
-    <h3>📷 スクショ読取・行割当</h3>
+    <h3>スクショ読取・行割当</h3>
     <p id="ocrStatusMsg">画像を解析中です...</p>
     <div id="ocrEditorBody" style="display:none;">
       <input id="ocrCourseInput" class="field-inp" type="text" placeholder="コース名">
@@ -890,7 +976,9 @@ const DEFAULT_COURSES = [
 ];
 
 const COURSE_PAR_PRESETS = {
-  "岐阜関カントリー倶楽部": [4,4,3,4,5,4,3,4,5, 4,4,3,4,5,4,3,4,5]
+  "岐阜関カントリー倶楽部": [4,4,3,4,5,4,3,4,5, 4,4,3,4,5,4,3,4,5],
+  "レイクグリーンゴルフ倶楽部": [4,5,4,3,4,4,3,5,4, 4,4,3,5,4,4,3,4,5],
+  "各務原カントリー倶楽部": [4,4,3,5,4,4,3,4,5, 4,5,3,4,4,4,3,5,4]
 };
 
 const STORAGE_KEY = "golf_app_v3_state";
@@ -907,6 +995,12 @@ const TEE_LABELS = {
   dr_ob: "OB"
 };
 
+const FIRST_PUTT_LABELS = {
+  near: "-2m (目標 1)",
+  mid: "2-8m (目標 2)",
+  far: "8m- (目標 3)"
+};
+
 function makeBlankHoles(courseName) {
   const preset = COURSE_PAR_PRESETS[courseName];
   return Array.from({length: 18}, (_, i) => {
@@ -917,30 +1011,120 @@ function makeBlankHoles(courseName) {
       strokes: null,
       putts: null,
       firstPutt: null,
-      tee: p === 3 ? "no_dr" : null
+      tee: null
     };
   });
 }
 
-let state = {
-  courses: [...DEFAULT_COURSES],
-  fanHeatmapMode: "count", // "count" | "avg_diff"
-  analyticsScopeTarget: "round", // "round" | "course" | "all"
-  analyticsScopePeriod: "all",   // "all" | "1y" | "6m"
-  trendMetric: "score",          // "score" | "putt" | "tee_miss" | "double_plus"
-  currentRound: {
-    date: new Date().toISOString().slice(0, 10),
-    course: DEFAULT_COURSES[0],
-    memo: "",
-    holes: makeBlankHoles(DEFAULT_COURSES[0])
-  },
-  curHoleIdx: 0,
-  history: [],
-  undoStack: []
-};
+/* ==========================================================================
+   Preloaded Realistic Demo Data Generator
+   ========================================================================== */
+function buildDemoHoles(courseName, strokesArr, puttsArr, fpArr, teeArr) {
+  const preset = COURSE_PAR_PRESETS[courseName] || [4,4,3,4,5,4,3,4,5, 4,4,3,4,5,4,3,4,5];
+  return Array.from({ length: 18 }, (_, i) => ({
+    hole: i + 1,
+    par: preset[i],
+    strokes: strokesArr[i] !== undefined ? strokesArr[i] : null,
+    putts: puttsArr[i] !== undefined ? puttsArr[i] : null,
+    firstPutt: fpArr[i] || null,
+    tee: teeArr[i] || null
+  }));
+}
 
+function createDemoState() {
+  const today = new Date().toISOString().slice(0, 10);
+
+  // Active live round: Holes 1-9 completed (score 45, 16 putts), 10-18 unplayed
+  const liveHoles = buildDemoHoles(
+    "岐阜関カントリー倶楽部",
+    [5, 5, 3, 6, 6, 5, 4, 5, 6],
+    [2, 2, 1, 2, 2, 2, 1, 2, 2],
+    ["mid", "far", "near", "mid", "far", "mid", "near", "mid", "far"],
+    ["dr_fw", "left_rough", "no_dr", "right_rough", "dr_fw", "dr_duff", "no_dr", "dr_fw", "right_rough"]
+  );
+
+  // 4 complete 18H historical rounds across multiple courses and dates
+  const round1Holes = buildDemoHoles(
+    "岐阜関カントリー倶楽部",
+    [5, 5, 4, 5, 6, 5, 3, 5, 7,  5, 5, 4, 6, 6, 5, 4, 5, 7], // 45 + 47 = 92
+    [2, 2, 2, 2, 2, 2, 1, 2, 2,  2, 2, 2, 2, 2, 2, 2, 2, 2],
+    ["mid","mid","near","mid","far","mid","near","mid","far", "mid","mid","near","far","mid","mid","near","mid","far"],
+    ["dr_fw","left_rough","no_dr","dr_fw","right_rough","dr_fw","no_dr","dr_fw","right_ob", "dr_fw","left_rough","no_dr","dr_duff","dr_fw","right_rough","no_dr","dr_fw","left_rough"]
+  );
+
+  const round2Holes = buildDemoHoles(
+    "レイクグリーンゴルフ倶楽部",
+    [4, 6, 5, 4, 5, 5, 3, 6, 5,  5, 5, 3, 6, 5, 5, 4, 5, 7], // 43 + 45 = 88
+    [1, 2, 2, 2, 2, 2, 1, 2, 2,  2, 2, 1, 2, 2, 2, 2, 2, 2],
+    ["near","mid","mid","near","mid","mid","near","far","mid", "mid","mid","near","far","mid","mid","near","mid","far"],
+    ["dr_fw","dr_fw","left_rough","no_dr","dr_fw","right_rough","no_dr","dr_fw","dr_fw", "dr_fw","left_rough","no_dr","dr_fw","right_rough","dr_fw","no_dr","dr_fw","right_rough"]
+  );
+
+  const round3Holes = buildDemoHoles(
+    "各務原カントリー倶楽部",
+    [5, 6, 4, 7, 5, 5, 4, 5, 7,  6, 6, 4, 5, 5, 6, 4, 7, 6], // 48 + 49 = 97
+    [2, 2, 2, 3, 2, 2, 2, 2, 2,  2, 2, 2, 2, 2, 3, 2, 2, 2],
+    ["mid","far","near","far","mid","mid","mid","mid","far", "mid","far","near","mid","mid","far","near","far","mid"],
+    ["left_rough","left_ob","no_dr","dr_duff","dr_fw","right_rough","no_dr","dr_fw","right_rough", "left_rough","dr_fw","no_dr","dr_fw","right_rough","right_ob","no_dr","dr_duff","dr_fw"]
+  );
+
+  const round4Holes = buildDemoHoles(
+    "岐阜関カントリー倶楽部",
+    [6, 5, 4, 5, 7, 5, 4, 5, 6,  5, 6, 3, 6, 7, 5, 4, 5, 7], // 47 + 48 = 95
+    [2, 2, 2, 2, 3, 2, 2, 2, 2,  2, 2, 1, 2, 3, 2, 2, 2, 2],
+    ["far","mid","near","mid","far","mid","mid","mid","mid", "mid","far","near","mid","far","mid","near","mid","far"],
+    ["left_ob","dr_fw","no_dr","right_rough","dr_duff","dr_fw","no_dr","left_rough","dr_fw", "dr_fw","right_rough","no_dr","dr_fw","left_ob","dr_fw","no_dr","right_rough","dr_fw"]
+  );
+
+  const makeHistEntry = (id, date, course, memo, holes) => {
+    const outS = holes.slice(0, 9).reduce((a, b) => a + (b.strokes || 0), 0);
+    const inS = holes.slice(9, 18).reduce((a, b) => a + (b.strokes || 0), 0);
+    const totP = holes.reduce((a, b) => a + (b.putts || 0), 0);
+    return {
+      id,
+      date,
+      course,
+      memo,
+      holesPlayed: 18,
+      totalStrokes: outS + inS,
+      totalPutts: totP,
+      outStrokes: outS,
+      inStrokes: inS,
+      holes
+    };
+  };
+
+  return {
+    courses: [...DEFAULT_COURSES],
+    fanHeatmapMode: "count",
+    parAnalysisMode: "total",
+    analyticsScopeTarget: "round",
+    analyticsScopePeriod: "all",
+    trendMetric: "score",
+    currentRound: {
+      date: today,
+      course: "岐阜関カントリー倶楽部",
+      memo: "前半45。後半はティーショットの右ラフ警戒。",
+      holes: liveHoles
+    },
+    curHoleIdx: 9,
+    history: [
+      makeHistEntry(1732500000001, "2026-11-24", "岐阜関カントリー倶楽部", "快晴・微風。パット好調で92。", round1Holes),
+      makeHistEntry(1731200000002, "2026-11-10", "レイクグリーンゴルフ倶楽部", "ベスト更新88！FWキープ率高め。", round2Holes),
+      makeHistEntry(1729800000003, "2026-10-25", "各務原カントリー倶楽部", "OB2発とチョロが出て97。", round3Holes),
+      makeHistEntry(1728100000004, "2026-10-05", "岐阜関カントリー倶楽部", "秋晴れラウンド。3パット2回で95。", round4Holes)
+    ],
+    undoStack: []
+  };
+}
+
+let state = createDemoState();
+
+let currentTabName = "input";
 let reviewDraft = null;
 let sharedViewRound = null;
+let expandedHistoryId = new Set(); let histAutoOpened = false;
+let liveRoundExpandedInHistory = false;
 let ocrDraftHoles = null;
 let ocrDetectedRows = [];
 
@@ -962,17 +1146,27 @@ function persistActiveIfNotReview() {
 
 function loadState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("golf_app_v1_state");
+    const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       state = { ...state, ...parsed, undoStack: [] };
       if (!state.currentRound.memo) state.currentRound.memo = "";
       if (!state.fanHeatmapMode) state.fanHeatmapMode = "count";
+      if (!state.parAnalysisMode) state.parAnalysisMode = "total";
       if (!state.analyticsScopeTarget) state.analyticsScopeTarget = "round";
       if (!state.analyticsScopePeriod) state.analyticsScopePeriod = "all";
       if (!state.trendMetric) state.trendMetric = "score";
+      if (!Array.isArray(state.history) || (state.history.length === 0 && !state.currentRound.holes.some(h => h.strokes !== null))) {
+        state = createDemoState();
+        saveState();
+      }
+    } else {
+      state = createDemoState();
+      saveState();
     }
-  } catch (e) {}
+  } catch (e) {
+    state = createDemoState();
+  }
 }
 
 function saveState() {
@@ -980,6 +1174,7 @@ function saveState() {
     const toSave = {
       courses: state.courses,
       fanHeatmapMode: state.fanHeatmapMode,
+      parAnalysisMode: state.parAnalysisMode,
       analyticsScopeTarget: state.analyticsScopeTarget,
       analyticsScopePeriod: state.analyticsScopePeriod,
       trendMetric: state.trendMetric,
@@ -989,6 +1184,18 @@ function saveState() {
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
   } catch (e) {}
+}
+
+function reloadDemoData() {
+  if (!confirm("プレビュー用のデモデータを再読込しますか？")) return;
+  state = createDemoState();
+  reviewDraft = null;
+  sharedViewRound = null;
+  expandedHistoryId = new Set();
+  saveState();
+  initCourseSelect();
+  renderAll();
+  alert("デモデータを読み込みました（前半9H入力済＋過去履歴4件）。");
 }
 
 function pushUndo() {
@@ -1086,7 +1293,6 @@ function setPar(p) {
   pushUndo();
   const h = getActiveRound().holes[state.curHoleIdx];
   h.par = p;
-  if (p === 3 && !h.tee) h.tee = "no_dr";
   persistActiveIfNotReview();
   renderAll();
 }
@@ -1154,7 +1360,9 @@ function nextHole() {
   }
 }
 
-/* Fan-shaped SVG Geometry */
+/* ==========================================================================
+   Shared Polar SVG Geometry Helpers
+   ========================================================================== */
 function polarToXY(cx, cy, r, deg) {
   const rad = (deg * Math.PI) / 180;
   return {
@@ -1173,6 +1381,76 @@ function ringSectorPath(cx, cy, rIn, rOut, a1, a2) {
          `A ${rOut} ${rOut} 0 ${large} 1 ${p2.x.toFixed(1)} ${p2.y.toFixed(1)} ` +
          `L ${p3.x.toFixed(1)} ${p3.y.toFixed(1)} ` +
          `A ${rIn} ${rIn} 0 ${large} 0 ${p4.x.toFixed(1)} ${p4.y.toFixed(1)} Z`;
+}
+
+/* ==========================================================================
+   Right-Handed Eccentric Circular Green for 1st-Putt Distance
+   - Circular green silhouette (compact vertical height: 144px viewBox)
+   - Cup/pin anchored on the left; large thumb-sized tap zones expand to the right
+   - Each zone accommodates a generous thumb circle (>= 84px+ horizontal span)
+   ========================================================================== */
+function renderFirstPuttGreenSelector(selectedVal) {
+  const svg = document.getElementById("firstPuttSvg");
+  const cy = 72;
+
+  // Outer green circle (8m-): cx=180, rx=172, ry=66 (spans x=8 to x=352)
+  // Middle eccentric circle (2-8m): cx=128, rx=120, ry=55 (spans x=8 to x=248 -> 104px right-side width for 8m-)
+  // Inner eccentric circle (-2m): cx=76, rx=68, ry=42 (spans x=8 to x=144 -> 104px right-side width for 2-8m, 136px width for -2m)
+  const isFar = selectedVal === "far";
+  const isMid = selectedVal === "mid";
+  const isNear = selectedVal === "near";
+
+  const farFill  = isFar  ? "#0f766e" : "#ecfdf5";
+  const midFill  = isMid  ? "#0f766e" : "#e2f5ee";
+  const nearFill = isNear ? "#0f766e" : "#d1fae5";
+
+  const farTxt  = isFar  ? "#ffffff" : "#065f46";
+  const midTxt  = isMid  ? "#ffffff" : "#065f46";
+  const nearTxt = isNear ? "#ffffff" : "#065f46";
+
+  const farSub  = isFar  ? "rgba(255,255,255,0.92)" : "#475569";
+  const midSub  = isMid  ? "rgba(255,255,255,0.92)" : "#475569";
+  const nearSub = isNear ? "rgba(255,255,255,0.92)" : "#047857";
+
+  const flagColor = isNear ? "#fde047" : "#0f766e";
+
+  svg.innerHTML = `
+    <!-- Outer Zone: 8m- (目標 3) — Full Circular Green Silhouette -->
+    <ellipse class="putt-zone" cx="180" cy="${cy}" rx="172" ry="66"
+      fill="${farFill}" stroke="#cbd5e1" stroke-width="2"
+      onclick="setField('firstPutt','far')"/>
+
+    <!-- Middle Zone: 2-8m (目標 2) — Eccentric Circle Shifted Left -->
+    <ellipse class="putt-zone" cx="128" cy="${cy}" rx="120" ry="55"
+      fill="${midFill}" stroke="#cbd5e1" stroke-width="2"
+      onclick="setField('firstPutt','mid')"/>
+
+    <!-- Inner Zone: -2m (目標 1) — Eccentric Circle Anchored Left Around Cup -->
+    <ellipse class="putt-zone" cx="76" cy="${cy}" rx="68" ry="42"
+      fill="${nearFill}" stroke="#cbd5e1" stroke-width="2"
+      onclick="setField('firstPutt','near')"/>
+
+    <!-- Cup & Flagstick on Left Side -->
+    <ellipse cx="34" cy="${cy + 10}" rx="5.5" ry="2.8" fill="#1e293b" pointer-events="none"/>
+    <line x1="34" y1="${cy + 10}" x2="34" y2="${cy - 16}"
+      stroke="${flagColor}" stroke-width="2.2" stroke-linecap="round" pointer-events="none"/>
+    <polygon points="34,${cy - 16} 49,${cy - 10.5} 34,${cy - 5}"
+      fill="${flagColor}" pointer-events="none"/>
+
+    <!-- Zone Labels Centered in Each Large Right-Hand Thumb Zone -->
+    <text class="putt-lbl" x="88" y="${cy - 7}" font-size="14" fill="${nearTxt}">-2m</text>
+    <text class="putt-sub" x="88" y="${cy + 10}" font-size="10" fill="${nearSub}">目標 1</text>
+
+    <text class="putt-lbl" x="196" y="${cy - 7}" font-size="14" fill="${midTxt}">2-8m</text>
+    <text class="putt-sub" x="196" y="${cy + 10}" font-size="10" fill="${midSub}">目標 2</text>
+
+    <text class="putt-lbl" x="300" y="${cy - 7}" font-size="14" fill="${farTxt}">8m-</text>
+    <text class="putt-sub" x="300" y="${cy + 10}" font-size="10" fill="${farSub}">目標 3</text>
+  `;
+
+  document.getElementById("puttSelectedLabel").textContent = selectedVal
+    ? (FIRST_PUTT_LABELS[selectedVal] || selectedVal)
+    : "未選択";
 }
 
 function normalizeTeeKey(t) {
@@ -1203,19 +1481,19 @@ function renderFanTeeSelector(selectedVal) {
     const d = ringSectorPath(cx, cy, rInner, rOuter, z.a1, z.a2);
     const midA = (z.a1 + z.a2) / 2;
     const lp = polarToXY(cx, cy, (rInner + rOuter) / 2 + 2, midA);
-    out += `<path class="fan-seg" d="${d}" fill="${isSel ? z.selFill : z.fill}" stroke="#ffffff" stroke-width="2.5" onclick="setField('tee','${z.val}')"/>`;
+    out += `<path class="fan-seg" d="${d}" fill="${isSel ? z.selFill : z.fill}" stroke="#cbd5e1" stroke-width="2" onclick="setField('tee','${z.val}')"/>`;
     out += `<text class="fan-lbl" x="${lp.x.toFixed(1)}" y="${lp.y.toFixed(1)}" font-size="13" fill="${isSel ? '#ffffff' : z.txt}">${z.label}</text>`;
   });
 
   const isDuff = normVal === "dr_duff";
   const duffPath = ringSectorPath(cx, cy, rCenter, rInner, 185, 355);
   const duffPos = polarToXY(cx, cy, (rCenter + rInner) / 2, 270);
-  out += `<path class="fan-seg" d="${duffPath}" fill="${isDuff ? '#d97706' : '#fef3c7'}" stroke="#ffffff" stroke-width="2.5" onclick="setField('tee','dr_duff')"/>`;
+  out += `<path class="fan-seg" d="${duffPath}" fill="${isDuff ? '#d97706' : '#fef3c7'}" stroke="#cbd5e1" stroke-width="2" onclick="setField('tee','dr_duff')"/>`;
   out += `<text class="fan-lbl" x="${duffPos.x.toFixed(1)}" y="${duffPos.y.toFixed(1)}" font-size="13" fill="${isDuff ? '#ffffff' : '#92400e'}">チョロ</text>`;
 
   const isNoDr = normVal === "no_dr";
   const hubPath = ringSectorPath(cx, cy, 0, rCenter, 180, 360);
-  out += `<path class="fan-seg" d="${hubPath}" fill="${isNoDr ? '#1e293b' : '#e2e8f0'}" stroke="#ffffff" stroke-width="2.5" onclick="setField('tee','no_dr')"/>`;
+  out += `<path class="fan-seg" d="${hubPath}" fill="${isNoDr ? '#1e293b' : '#f1f5f9'}" stroke="#cbd5e1" stroke-width="2" onclick="setField('tee','no_dr')"/>`;
   out += `<text class="fan-lbl" x="${cx}" y="${cy - 18}" font-size="11" fill="${isNoDr ? '#ffffff' : '#334155'}">DR不使用</text>`;
 
   svg.innerHTML = out;
@@ -1247,10 +1525,34 @@ function getDiffHeatColor(avgDiff) {
   return "#ef4444";
 }
 
+function renderPuttGreenSummary(holes) {
+  const svg = document.getElementById("puttGreenSvg");
+  if (!svg) return;
+  const tg = { near: 1, mid: 2, far: 3 };
+  const st = {};
+  ["near", "mid", "far"].forEach(k => {
+    const hs = holes.filter(h => h.strokes !== null && h.putts !== null && h.firstPutt === k);
+    st[k] = { n: hs.length, d: hs.length ? hs.reduce((a, h) => a + h.putts - tg[k], 0) / hs.length : null };
+  });
+  const col = d => d === null ? "#e2e8f0" : d <= 0.15 ? "#cfe9d9" : d <= 0.5 ? "#fde7b0" : d <= 0.9 ? "#f8c0b8" : "#e58a7e";
+  const dt = k => st[k].d === null ? "-" : (st[k].d > 0 ? "+" : "") + st[k].d.toFixed(2);
+  const cy = 62;
+  const z = (k, x, lbl) => `<text x="${x}" y="${cy - 17}" font-size="10" fill="#475569" text-anchor="middle">${lbl}</text><text x="${x}" y="${cy + 3}" font-size="18" font-weight="900" fill="#14281f" text-anchor="middle">${st[k].n}回</text><text x="${x}" y="${cy + 21}" font-size="14" font-weight="900" fill="#14281f" text-anchor="middle">${dt(k)}</text>`;
+  svg.innerHTML = `
+    <ellipse cx="180" cy="${cy}" rx="172" ry="58" fill="${col(st.far.d)}" stroke="#cbd5e1" stroke-width="2"/>
+    <ellipse cx="128" cy="${cy}" rx="120" ry="48" fill="${col(st.mid.d)}" stroke="#cbd5e1" stroke-width="2"/>
+    <ellipse cx="76" cy="${cy}" rx="68" ry="37" fill="${col(st.near.d)}" stroke="#cbd5e1" stroke-width="2"/>
+    <ellipse cx="34" cy="${cy + 9}" rx="5.5" ry="2.8" fill="#1e293b"/>
+    <line x1="34" y1="${cy + 9}" x2="34" y2="${cy - 14}" stroke="#0f766e" stroke-width="2.2" stroke-linecap="round"/>
+    <polygon points="34,${cy - 14} 47,${cy - 9} 34,${cy - 4}" fill="#0f766e"/>
+    ${z("near", 90, "-2m")}${z("mid", 196, "2-8m")}${z("far", 300, "8m-")}
+    <text x="180" y="144" font-size="11" fill="#475569" text-anchor="middle">数字は目標（1・2・3パット）との差　緑＝達成 / 赤＝超過</text>`;
+}
+
 function renderFanHeatmap(holes) {
-  const isAvgMode = state.fanHeatmapMode === "avg_diff";
+  const isAvgMode = false;
   document.getElementById("fanHeatmapTitle").textContent =
-    isAvgMode ? "ティーショット別スコア（平均Par差）" : "ティーショット別スコア（回数・%）";
+    "ティーショットの分布（色＝回数）";
 
   const svg = document.getElementById("fanHeatmapSvg");
   const cx = 180, cy = 192;
@@ -1291,33 +1593,29 @@ function renderFanHeatmap(holes) {
     const midA = (z.a1 + z.a2) / 2;
     const lp = polarToXY(cx, cy, (rInner + rOuter) / 2 + 2, midA);
     const fill = isAvgMode ? getDiffHeatColor(st.avgDiff) : getCountHeatColor(st.cnt, maxCnt);
-    const valTxt = isAvgMode
-      ? (st.avgDiff !== null ? `${st.avgDiff >= 0 ? '+' : ''}${st.avgDiff.toFixed(1)}` : "-")
-      : `${st.cnt}回(${st.pct}%)`;
+    const valTxt = `${st.cnt}回(${st.pct}%)`;
+    const dTxt = st.avgDiff !== null ? `${st.avgDiff >= 0 ? "+" : ""}${st.avgDiff.toFixed(1)}打` : "-";
 
-    out += `<path d="${d}" fill="${fill}" stroke="#ffffff" stroke-width="2.5"/>`;
+    out += `<path d="${d}" fill="${fill}" stroke="#cbd5e1" stroke-width="2"/>`;
     out += `<text class="fan-lbl" x="${lp.x.toFixed(1)}" y="${(lp.y - 7).toFixed(1)}" font-size="11" fill="${z.txt}">${z.label}</text>`;
     out += `<text class="fan-sub" x="${lp.x.toFixed(1)}" y="${(lp.y + 8).toFixed(1)}" font-size="10" fill="#111827">${valTxt}</text>`;
+    out += `<text class="fan-sub" x="${lp.x.toFixed(1)}" y="${(lp.y + 23).toFixed(1)}" font-size="14" font-weight="900" fill="#111827">${dTxt}</text>`;
   });
 
   const duffSt = statsMap["dr_duff"];
   const duffPath = ringSectorPath(cx, cy, rCenter, rInner, 185, 355);
   const duffPos = polarToXY(cx, cy, (rCenter + rInner) / 2, 270);
   const duffFill = isAvgMode ? getDiffHeatColor(duffSt.avgDiff) : getCountHeatColor(duffSt.cnt, maxCnt);
-  const duffVal = isAvgMode
-    ? (duffSt.avgDiff !== null ? `${duffSt.avgDiff >= 0 ? '+' : ''}${duffSt.avgDiff.toFixed(1)}` : "-")
-    : `${duffSt.cnt}回 (${duffSt.pct}%)`;
-  out += `<path d="${duffPath}" fill="${duffFill}" stroke="#ffffff" stroke-width="2.5"/>`;
+  const duffVal = `${duffSt.cnt}回 ${duffSt.avgDiff !== null ? (duffSt.avgDiff >= 0 ? "+" : "") + duffSt.avgDiff.toFixed(1) : "-"}`;
+  out += `<path d="${duffPath}" fill="${duffFill}" stroke="#cbd5e1" stroke-width="2"/>`;
   out += `<text class="fan-lbl" x="${duffPos.x.toFixed(1)}" y="${(duffPos.y - 7).toFixed(1)}" font-size="11" fill="#92400e">チョロ</text>`;
   out += `<text class="fan-sub" x="${duffPos.x.toFixed(1)}" y="${(duffPos.y + 7).toFixed(1)}" font-size="11" fill="#111827">${duffVal}</text>`;
 
   const noDrSt = statsMap["no_dr"];
   const hubPath = ringSectorPath(cx, cy, 0, rCenter, 180, 360);
   const noDrFill = isAvgMode ? getDiffHeatColor(noDrSt.avgDiff) : getCountHeatColor(noDrSt.cnt, maxCnt);
-  const noDrVal = isAvgMode
-    ? (noDrSt.avgDiff !== null ? `${noDrSt.avgDiff >= 0 ? '+' : ''}${noDrSt.avgDiff.toFixed(1)}` : "-")
-    : `${noDrSt.cnt}回`;
-  out += `<path d="${hubPath}" fill="${noDrFill}" stroke="#ffffff" stroke-width="2.5"/>`;
+  const noDrVal = `${noDrSt.cnt}回 ${noDrSt.avgDiff !== null ? (noDrSt.avgDiff >= 0 ? "+" : "") + noDrSt.avgDiff.toFixed(1) : "-"}`;
+  out += `<path d="${hubPath}" fill="${noDrFill}" stroke="#cbd5e1" stroke-width="2"/>`;
   out += `<text class="fan-lbl" x="${cx}" y="${cy - 25}" font-size="10" fill="#334155">DR不使用</text>`;
   out += `<text class="fan-sub" x="${cx}" y="${cy - 11}" font-size="11" fill="#111827">${noDrVal}</text>`;
 
@@ -1392,11 +1690,17 @@ function renderInput() {
     pMain.textContent = "-";
   }
 
-  document.querySelectorAll("#distBtns .tap-btn").forEach(b => {
-    b.classList.toggle("selected", b.dataset.val === h.firstPutt);
-  });
-
+  renderFirstPuttGreenSelector(h.firstPutt);
   renderFanTeeSelector(h.tee);
+
+  const nextBtn = document.getElementById("nextHoleBtn");
+  if (state.curHoleIdx === 17) {
+    nextBtn.textContent = "確定・分析へ";
+    nextBtn.classList.add("finalize");
+  } else {
+    nextBtn.textContent = "次へ →";
+    nextBtn.classList.remove("finalize");
+  }
 
   const revBar = document.getElementById("reviewBar");
   const editCard = document.getElementById("editSaveCard");
@@ -1406,7 +1710,7 @@ function renderInput() {
     editCard.style.display = "none";
   } else if (reviewDraft !== null) {
     revBar.classList.add("active");
-    document.getElementById("reviewBarText").textContent = `過去履歴: ${active.date} ${active.course}`;
+    document.getElementById("reviewBarText").textContent = `過去履歴編集中: ${active.date} ${active.course}`;
     editCard.style.display = "block";
     document.getElementById("editDateInput").value = active.date || "";
     document.getElementById("editMemoInput").value = active.memo || "";
@@ -1416,7 +1720,9 @@ function renderInput() {
   }
 }
 
-/* Scope & Filtering Helpers */
+/* ==========================================================================
+   Analytics Scope & Priority-Ordered Rendering
+   ========================================================================== */
 function filterRoundsByPeriod(rounds, period) {
   if (period === "all") return rounds;
   const now = new Date();
@@ -1435,15 +1741,14 @@ function getScopedRounds() {
     return [active];
   }
 
-  // Combine saved history with current round if it has played holes
   let pool = [...state.history];
   const curHasData = state.currentRound.holes.some(h => h.strokes !== null);
-  if (curHasData && !reviewDraft) {
+  if (curHasData && !reviewDraft && !sharedViewRound) {
     pool.unshift(state.currentRound);
   }
 
   if (target === "course") {
-    pool = pool.filter(r => r.course === active.course);
+    pool = pool.filter(r => r.course === (state.analyticsScopeCourse || active.course));
   }
 
   return filterRoundsByPeriod(pool, period);
@@ -1451,6 +1756,7 @@ function getScopedRounds() {
 
 function changeAnalyticsScope() {
   state.analyticsScopeTarget = document.getElementById("scopeTargetSelect").value;
+  state.analyticsScopeCourse = document.getElementById("scopeCourseSelect").value;
   state.analyticsScopePeriod = document.getElementById("scopePeriodSelect").value;
   saveState();
   renderHeaderAndAnalytics();
@@ -1460,6 +1766,12 @@ function changeTrendMetric(val) {
   state.trendMetric = val;
   saveState();
   renderTrendChart();
+}
+
+function setParAnalysisMode(mode) {
+  state.parAnalysisMode = mode;
+  saveState();
+  renderHeaderAndAnalytics();
 }
 
 function calcHalf(holesSlice) {
@@ -1479,10 +1791,26 @@ function calcParAvg(played, parTarget) {
   const sub = played.filter(h => h.par === parTarget);
   if (!sub.length) return null;
   const avg = sub.reduce((a, b) => a + b.strokes, 0) / sub.length;
+  const diff = avg - parTarget;
+
+  const targetMap = { near: 1, mid: 2, far: 3 };
+  const puttSub = sub.filter(h => h.putts !== null && h.firstPutt && targetMap[h.firstPutt] !== undefined);
+  let puttLoss = 0;
+  let nonPuttLoss = diff;
+  let hasSplit = false;
+  if (puttSub.length) {
+    hasSplit = true;
+    puttLoss = puttSub.reduce((acc, h) => acc + (h.putts - targetMap[h.firstPutt]), 0) / puttSub.length;
+    nonPuttLoss = diff - puttLoss;
+  }
+
   return {
     avg,
-    diff: avg - parTarget,
-    count: sub.length
+    diff,
+    count: sub.length,
+    puttLoss,
+    nonPuttLoss,
+    hasSplit
   };
 }
 
@@ -1580,18 +1908,238 @@ function renderScorecardTable(holes) {
          buildHalfRow("IN", holes.slice(9, 18), calcHalf(holes.slice(9, 18)));
 }
 
+/* ==========================================================================
+   Priority 3: Par-by-Par & 1st-Putt Distance Companion Analysis
+   - Zero redundant integer gridlines (+1, +2 removed)
+   - Clean numeric target score vertical lines: 90 (+1.00), 100 (+1.56), 110 (+2.11)
+   - Mode toggle: '合計' vs '内訳 (ショット/パット)'
+   ========================================================================== */
+function renderParOverParChart(m) {
+  const svg = document.getElementById("parBarSvg");
+  const mode = state.parAnalysisMode || "total";
+
+  document.getElementById("parModeTotalBtn").classList.toggle("active", mode === "total");
+  document.getElementById("parModeSplitBtn").classList.toggle("active", mode === "split");
+  document.getElementById("parSplitLegend").style.display = mode === "split" ? "flex" : "none";
+
+  const items = [
+    { par: 3, label: "Par 3", data: m.par3 },
+    { par: 4, label: "Par 4", data: m.par4 },
+    { par: 5, label: "Par 5", data: m.par5 }
+  ];
+
+  const validItems = items.filter(it => it.data !== null);
+  if (!validItems.length) {
+    svg.innerHTML = `<text x="180" y="80" font-size="12" fill="#9ca3af" text-anchor="middle">打数データがありません</text>`;
+    return;
+  }
+
+  // Final score pace lines on Par 72: 90 (+18 = +1.00/H), 100 (+28 = +1.56/H), 110 (+38 = +2.11/H)
+  const pace90  = 18 / 18; // 1.00
+  const pace100 = 28 / 18; // 1.56
+  const pace110 = 38 / 18; // 2.11
+
+  const maxDataVal = Math.max(...validItems.map(it => {
+    if (mode === "split") {
+      return Math.max(it.data.diff, Math.max(0, it.data.nonPuttLoss) + Math.max(0, it.data.puttLoss));
+    }
+    return it.data.diff;
+  }));
+  const maxAxis = Math.max(2.35, maxDataVal + 0.55);
+
+  const w = 360, h = 162;
+  const padL = 46, padR = 58, padT = 22, padB = 10;
+  const plotW = w - padL - padR;
+  const plotH = h - padT - padB;
+  const rowStep = plotH / 3;
+  const barH = 22;
+
+  const xScale = (val) => padL + (Math.max(0, Math.min(val, maxAxis)) / maxAxis) * plotW;
+
+  let out = "";
+  // Baseline 0
+  out += `<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#cbd5e1" stroke-width="1.2"/>`;
+
+  // Final score vertical reference lines ONLY (no integer gridlines, no '切り' text)
+  const refLines = [
+    { val: pace90,  label: "90",  color: "#0f766e" },
+    { val: pace100, label: "100", color: "#0284c7" },
+    { val: pace110, label: "110", color: "#d97706" }
+  ];
+  refLines.forEach(ref => {
+    const x = xScale(ref.val);
+    out += `<line x1="${x.toFixed(1)}" y1="${padT - 2}" x2="${x.toFixed(1)}" y2="${padT + plotH}" stroke="${ref.color}" stroke-width="1.3" stroke-dasharray="3,2" opacity="0.78"/>`;
+    out += `<text x="${x.toFixed(1)}" y="${padT - 6}" font-size="10" font-weight="900" fill="${ref.color}" text-anchor="middle">${ref.label}</text>`;
+  });
+
+  items.forEach((it, idx) => {
+    const cy = padT + rowStep * idx + rowStep / 2;
+    out += `<text x="${padL - 8}" y="${(cy + 4).toFixed(1)}" font-size="12" font-weight="900" fill="#1e293b" text-anchor="end">${it.label}</text>`;
+
+    if (!it.data) {
+      out += `<text x="${padL + 8}" y="${(cy + 4).toFixed(1)}" font-size="11" fill="#9ca3af">-</text>`;
+      return;
+    }
+
+    const diff = it.data.diff;
+    const signStr = diff >= 0 ? `+${diff.toFixed(2)}` : diff.toFixed(2);
+
+    if (mode === "total") {
+      const barW = Math.max(4, (Math.max(0, diff) / maxAxis) * plotW);
+      const barColor = diff <= pace90 ? "#0f766e" : (diff <= pace100 ? "#0284c7" : (diff <= pace110 ? "#d97706" : "#dc2626"));
+      out += `<rect x="${padL}" y="${(cy - barH / 2).toFixed(1)}" width="${barW.toFixed(1)}" height="${barH}" rx="5" fill="${barColor}" opacity="0.9"/>`;
+      out += `<text x="${(padL + barW + 6).toFixed(1)}" y="${(cy - 1).toFixed(1)}" font-size="11.5" font-weight="900" fill="#111827">${signStr}</text>`;
+      out += `<text x="${(padL + barW + 6).toFixed(1)}" y="${(cy + 10).toFixed(1)}" font-size="9" font-weight="700" fill="#64748b">(${it.data.avg.toFixed(1)})</text>`;
+    } else {
+      // Breakdown mode: Non-putt (Shot+Approach) vs Putt over-target
+      const shotPart = Math.max(0, it.data.nonPuttLoss);
+      const puttPart = Math.max(0, it.data.puttLoss);
+      const wShot = (shotPart / maxAxis) * plotW;
+      const wPutt = (puttPart / maxAxis) * plotW;
+      const totalBarW = Math.max(4, wShot + wPutt);
+
+      if (wShot > 0.5) {
+        out += `<rect x="${padL}" y="${(cy - barH / 2).toFixed(1)}" width="${wShot.toFixed(1)}" height="${barH}" rx="4" fill="#0284c7" opacity="0.9"/>`;
+      }
+      if (wPutt > 0.5) {
+        out += `<rect x="${(padL + wShot).toFixed(1)}" y="${(cy - barH / 2).toFixed(1)}" width="${wPutt.toFixed(1)}" height="${barH}" rx="4" fill="#f59e0b" opacity="0.92"/>`;
+      }
+      const shotTxt = `${it.data.nonPuttLoss >= 0 ? '+' : ''}${it.data.nonPuttLoss.toFixed(2)}`;
+      const puttTxt = `${it.data.puttLoss >= 0 ? '+' : ''}${it.data.puttLoss.toFixed(2)}`;
+      out += `<text x="${(padL + totalBarW + 6).toFixed(1)}" y="${(cy - 1).toFixed(1)}" font-size="10.5" font-weight="900" fill="#0284c7">他 ${shotTxt}</text>`;
+      out += `<text x="${(padL + totalBarW + 6).toFixed(1)}" y="${(cy + 10).toFixed(1)}" font-size="10" font-weight="900" fill="#d97706">パ ${puttTxt}</text>`;
+    }
+  });
+
+  svg.innerHTML = out;
+}
+
+function renderFirstPuttAnalysisChart(holes, m) {
+  const svg = document.getElementById("puttBarSvg");
+  const summaryEl = document.getElementById("paceGapSummary");
+
+  const zones = [
+    { key: "near", label: "-2m",  target: 1 },
+    { key: "mid",  label: "2-8m", target: 2 },
+    { key: "far",  label: "8m-",  target: 3 }
+  ];
+
+  const tagged = holes.filter(h => h.putts !== null && h.firstPutt && zones.some(z => z.key === h.firstPutt));
+  const totalTagged = tagged.length;
+
+  const zoneStats = zones.map(z => {
+    const matched = tagged.filter(h => h.firstPutt === z.key);
+    const cnt = matched.length;
+    const pct = totalTagged > 0 ? Math.round((cnt / totalTagged) * 100) : 0;
+    const diff = cnt > 0
+      ? matched.reduce((acc, h) => acc + (h.putts - z.target), 0) / cnt
+      : null;
+    const avgPutt = cnt > 0
+      ? matched.reduce((acc, h) => acc + h.putts, 0) / cnt
+      : null;
+    return { ...z, cnt, pct, diff, avgPutt };
+  });
+
+  const validDiffs = zoneStats.filter(z => z.diff !== null).map(z => z.diff);
+  if (!validDiffs.length) {
+    svg.innerHTML = `<text x="180" y="78" font-size="12" fill="#9ca3af" text-anchor="middle">1stパット距離データがありません</text>`;
+  } else {
+    // Symmetric scale around 0 (-0.50 to +0.85) so minus (better than target) and plus are clear
+    const minAxis = Math.min(-0.35, ...validDiffs.map(d => d - 0.15));
+    const maxAxis = Math.max(0.65, ...validDiffs.map(d => d + 0.25));
+    const span = maxAxis - minAxis;
+
+    const w = 360, h = 156;
+    const padL = 46, padR = 68, padT = 20, padB = 10;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const rowStep = plotH / 3;
+    const barH = 20;
+
+    const xScale = (val) => padL + ((val - minAxis) / span) * plotW;
+    const xZero = xScale(0);
+
+    let out = "";
+    // Target baseline (0.00 = exact target putts)
+    out += `<line x1="${xZero.toFixed(1)}" y1="${padT - 2}" x2="${xZero.toFixed(1)}" y2="${padT + plotH}" stroke="#0f766e" stroke-width="1.4" stroke-dasharray="3,2"/>`;
+    out += `<text x="${xZero.toFixed(1)}" y="${padT - 6}" font-size="9.5" font-weight="900" fill="#0f766e" text-anchor="middle">目標(±0)</text>`;
+
+    zoneStats.forEach((z, idx) => {
+      const cy = padT + rowStep * idx + rowStep / 2;
+      out += `<text x="${padL - 8}" y="${(cy - 1).toFixed(1)}" font-size="11.5" font-weight="900" fill="#1e293b" text-anchor="end">${z.label}</text>`;
+      out += `<text x="${padL - 8}" y="${(cy + 10).toFixed(1)}" font-size="9" font-weight="800" fill="#64748b" text-anchor="end">割合 ${z.pct}%</text>`;
+
+      if (z.diff === null) {
+        out += `<text x="${xZero + 6}" y="${(cy + 4).toFixed(1)}" font-size="11" fill="#9ca3af">-</text>`;
+        return;
+      }
+
+      const xVal = xScale(z.diff);
+      const barX = Math.min(xZero, xVal);
+      const barW = Math.max(4, Math.abs(xVal - xZero));
+      const barColor = z.diff <= 0 ? "#0f766e" : (z.diff <= 0.25 ? "#d97706" : "#dc2626");
+      const signStr = z.diff > 0 ? `+${z.diff.toFixed(2)}` : (z.diff === 0 ? "±0.00" : z.diff.toFixed(2));
+      const labelX = Math.max(xZero, xVal) + 6;
+
+      out += `<rect x="${barX.toFixed(1)}" y="${(cy - barH / 2).toFixed(1)}" width="${barW.toFixed(1)}" height="${barH}" rx="4" fill="${barColor}" opacity="0.9"/>`;
+      out += `<text x="${labelX.toFixed(1)}" y="${(cy - 1).toFixed(1)}" font-size="11" font-weight="900" fill="#111827">${signStr}</text>`;
+      out += `<text x="${labelX.toFixed(1)}" y="${(cy + 10).toFixed(1)}" font-size="9" font-weight="700" fill="#64748b">${z.cnt}回 (目標${z.target})</text>`;
+    });
+
+    svg.innerHTML = out;
+  }
+
+  // Concise Diagnostic Summary (Worst Par + Goal Pace Distance + Bottleneck Cause)
+  const validPars = [
+    { label: "Par 3", data: m.par3 },
+    { label: "Par 4", data: m.par4 },
+    { label: "Par 5", data: m.par5 }
+  ].filter(it => it.data !== null);
+
+  if (!validPars.length) {
+    summaryEl.style.display = "none";
+    return;
+  }
+  summaryEl.style.display = "block";
+
+  const worstPar = [...validPars].sort((a, b) => b.data.diff - a.data.diff)[0];
+  const meanOverPerHole = m.n > 0 ? (m.overPar / m.n) : 0;
+  const proj18 = Math.round(72 + meanOverPerHole * 18);
+  const gap100 = proj18 - 100;
+  const gap110 = proj18 - 110;
+  const fmtGap = (g) => g <= 0 ? `達成 (${g === 0 ? '±0' : g})` : `+${g}打超過`;
+
+  let puttDiagTxt = "";
+  if (m.puttDiffAvg !== null) {
+    const pSign = m.puttDiffAvg > 0 ? "+" : "";
+    const causeHint = m.puttDiffAvg > 0.15
+      ? "グリーン上のパット目標超過あり"
+      : "パットは目標圏内（ショット・アプローチ優先）";
+    puttDiagTxt = `<br>パット目標差: <strong>${pSign}${m.puttDiffAvg.toFixed(2)}/H</strong>（${causeHint}）`;
+  }
+
+  summaryEl.innerHTML =
+    `課題Par: <span style="color:#dc2626;">${worstPar.label} (${worstPar.data.diff >= 0 ? '+' : ''}${worstPar.data.diff.toFixed(2)}/H)</span> ｜ 18H換算 <strong>${proj18}</strong>（100: ${fmtGap(gap100)} / 110: ${fmtGap(gap110)}）` +
+    puttDiagTxt;
+}
+
 function renderHeaderAndAnalytics() {
+  state.parAnalysisMode = "total";
   const active = getActiveRound();
   const activeMetrics = calcMetrics(active.holes);
 
-  // Header always reflects active round
+  // Header reflects active round
   document.getElementById("hdrScore").textContent = activeMetrics.n ? `${activeMetrics.totalStrokes}` : "-";
-  document.getElementById("hdrHoles").textContent = `${activeMetrics.n} / 18H`;
+  const parDiffStr = activeMetrics.n
+    ? (activeMetrics.overPar > 0 ? `+${activeMetrics.overPar}` : (activeMetrics.overPar === 0 ? "E" : `${activeMetrics.overPar}`))
+    : "E";
+  document.getElementById("hdrHoles").textContent = `${parDiffStr} (${activeMetrics.n}/18H)`;
+
   if (activeMetrics.predScore !== null) {
     document.getElementById("hdrPred").textContent = activeMetrics.n < 18 ? `${activeMetrics.predScore}` : `${activeMetrics.totalStrokes}`;
     document.getElementById("hdrRange").textContent = activeMetrics.n < 18
       ? `${activeMetrics.lowScore} - ${activeMetrics.highScore}`
-      : `${activeMetrics.overPar >= 0 ? '+' + activeMetrics.overPar : activeMetrics.overPar}`;
+      : `${parDiffStr}`;
   } else {
     document.getElementById("hdrPred").textContent = "-";
     document.getElementById("hdrRange").textContent = "-";
@@ -1604,7 +2152,7 @@ function renderHeaderAndAnalytics() {
     document.getElementById("hdrPuttDiff").textContent = "目標差 -";
   }
 
-  // Sync Scope UI
+  // Top-level Scope Control Sync
   const targetSel = document.getElementById("scopeTargetSelect");
   const periodSel = document.getElementById("scopePeriodSelect");
   if (sharedViewRound !== null) {
@@ -1618,6 +2166,11 @@ function renderHeaderAndAnalytics() {
     periodSel.disabled = (state.analyticsScopeTarget === "round");
   }
 
+  const cs = document.getElementById("scopeCourseSelect");
+  const courses = [...new Set([...state.history.map(r => r.course), active.course])].filter(Boolean);
+  if (!courses.includes(state.analyticsScopeCourse)) state.analyticsScopeCourse = active.course;
+  cs.innerHTML = courses.map(c => `<option ${c === state.analyticsScopeCourse ? "selected" : ""}>${c}</option>`).join("");
+  cs.style.display = (state.analyticsScopeTarget === "course" && sharedViewRound === null) ? "" : "none";
   const isSingleRound = (state.analyticsScopeTarget === "round" || sharedViewRound !== null);
   const scopedRounds = getScopedRounds();
   const combinedHoles = scopedRounds.flatMap(r => r.holes || []);
@@ -1628,7 +2181,7 @@ function renderHeaderAndAnalytics() {
       sharedViewRound !== null ? `共有: ${active.course}`
       : `${active.course} (${active.date || ""})`;
   } else if (state.analyticsScopeTarget === "course") {
-    document.getElementById("analyticsTargetTitle").textContent = `コース累計: ${active.course}`;
+    document.getElementById("analyticsTargetTitle").textContent = `コース別: ${state.analyticsScopeCourse || active.course}`;
   } else {
     document.getElementById("analyticsTargetTitle").textContent = `全ラウンド累計`;
   }
@@ -1659,7 +2212,7 @@ function renderHeaderAndAnalytics() {
       ? `Par差 ${m.inHalf.diff >= 0 ? '+' + m.inHalf.diff : m.inHalf.diff} / パット ${m.inHalf.putts}`
       : "-";
 
-    scWrap.innerHTML = renderScorecardTable(active.holes);
+    scWrap.innerHTML = "";
   } else {
     memoBox.style.display = "none";
     halfRow.style.display = "none";
@@ -1685,23 +2238,24 @@ function renderHeaderAndAnalytics() {
       : "-";
   }
 
+  // Priority 2: Score Distribution
   renderDistChart(m.bins, m.n);
 
-  [3, 4, 5].forEach(p => {
-    const item = m[`par${p}`];
-    document.getElementById(`stPar${p}Avg`).textContent = item ? item.avg.toFixed(2) : "-";
-    document.getElementById(`stPar${p}Diff`).textContent = item
-      ? `${item.diff >= 0 ? '+' + item.diff.toFixed(2) : item.diff.toFixed(2)} (${item.count}H)`
-      : "-";
-  });
+  // Priority 3: Par-by-Par & 1st-Putt Distance Companion Analysis
+  renderParOverParChart(m);
+  renderFirstPuttAnalysisChart(combinedHoles, m);
 
-  renderFanHeatmap(combinedHoles);
+  // Priority 4 (Auxiliary): Tee Shot Heatmap
+  renderFanHeatmap(combinedHoles.filter(h => h.par !== 3));
+  renderPuttGreenSummary(combinedHoles);
+
+  // Priority 5: Improvement Trend
   renderTrendChart();
 }
 
 function renderDistChart(bins, totalPlayed) {
   const svg = document.getElementById("distSvg");
-  const labels = ["アンダー", "Par", "ボギー", "ダボ", "トリ", "+4〜"];
+  const labels = ["アンダー", "Par", "ボギー", "ダボ", "トリ", "+4～"];
   const colors = ["#0284c7", "#0f766e", "#65a30d", "#d97706", "#ea580c", "#dc2626"];
   const maxVal = Math.max(4, ...bins);
   const w = 360, h = 190;
@@ -1741,13 +2295,14 @@ function renderDistChart(bins, totalPlayed) {
 function renderTrendChart() {
   const card = document.getElementById("trendCard");
   const svg = document.getElementById("trendSvg");
-  const metric = state.trendMetric || "score";
+  let metric = state.trendMetric || "score";
+  if (!["score", "putt", "fw_rate"].includes(metric)) metric = "score";
   document.getElementById("trendMetricSelect").value = metric;
 
   const active = getActiveRound();
   let pool = [...state.history].filter(r => r.holesPlayed === 18);
   if (state.analyticsScopeTarget === "course") {
-    pool = pool.filter(r => r.course === active.course);
+    pool = pool.filter(r => r.course === (state.analyticsScopeCourse || active.course));
   }
   if (state.analyticsScopeTarget !== "round") {
     pool = filterRoundsByPeriod(pool, state.analyticsScopePeriod);
@@ -1763,6 +2318,7 @@ function renderTrendChart() {
   const titleMap = {
     score: "上達の推移（トータルスコア）",
     putt: "上達の推移（平均パット数）",
+    fw_rate: "上達の推移（FW・ラフに収まった割合 %）",
     tee_miss: "上達の推移（ティーミス率 %）",
     double_plus: "上達の推移（ダボ以上ホール数）"
   };
@@ -1783,6 +2339,12 @@ function renderTrendChart() {
       if (pHoles.length) {
         val = pHoles.reduce((a, b) => a + b.putts, 0) / pHoles.length;
         label = val.toFixed(2);
+      }
+    } else if (metric === "fw_rate") {
+      const dr = holes.filter(h => h.par !== 3 && h.tee && h.tee !== "no_dr");
+      if (dr.length) {
+        val = Math.round(dr.filter(h => ["dr_fw", "left_rough", "right_rough", "dr_rough"].includes(h.tee)).length / dr.length * 100);
+        label = `${val}%`;
       }
     } else if (metric === "tee_miss") {
       const drHoles = holes.filter(h => h.tee && h.tee !== "no_dr");
@@ -1810,7 +2372,7 @@ function renderTrendChart() {
   const vals = dataPoints.map(d => d.val);
   const rawMin = Math.min(...vals);
   const rawMax = Math.max(...vals);
-  const pad = metric === "putt" ? 0.2 : (metric === "tee_miss" ? 8 : 2);
+  const pad = metric === "putt" ? 0.2 : ((metric === "tee_miss" || metric === "fw_rate") ? 8 : 2);
   const minS = Math.max(0, rawMin - pad);
   const maxS = rawMax + pad;
   const span = Math.max(0.4, maxS - minS);
@@ -2178,6 +2740,19 @@ function startNewRound() {
   renderAll();
 }
 
+/* ==========================================================================
+   History Tab Inline Expandable Scorecard & Safe Return
+   ========================================================================== */
+function toggleHistoryExpand(id) {
+  if (expandedHistoryId.has(id)) expandedHistoryId.delete(id); else expandedHistoryId.add(id);
+  renderHistory();
+}
+
+function toggleLiveRoundHistoryPreview() {
+  liveRoundExpandedInHistory = !liveRoundExpandedInHistory;
+  renderHistory();
+}
+
 function openHistoryRound(id, mode) {
   const found = state.history.find(r => r.id === id);
   if (!found) return;
@@ -2219,6 +2794,7 @@ function deleteHistoryRound(id) {
   if (!confirm("削除しますか？")) return;
   state.history = state.history.filter(r => r.id !== id);
   if (reviewDraft && reviewDraft.id === id) reviewDraft = null;
+  expandedHistoryId.delete(id);
   saveState();
   initCourseSelect();
   renderAll();
@@ -2240,6 +2816,27 @@ function renderHistory() {
   document.getElementById("roundDateInput").value = state.currentRound.date || new Date().toISOString().slice(0, 10);
   document.getElementById("roundMemoInput").value = state.currentRound.memo || "";
 
+  const liveBox = document.getElementById("liveRoundQuickBox");
+  const liveM = calcMetrics(state.currentRound.holes);
+  if (liveM.n > 0 || isReviewMode()) {
+    liveBox.style.display = "block";
+    liveBox.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;" onclick="toggleLiveRoundHistoryPreview()">
+        <div>
+          <span style="font-size:11px;font-weight:900;color:var(--primary);background:#f0fdfa;padding:2px 6px;border-radius:6px;">進行中</span>
+          <strong style="font-size:13px;margin-left:4px;">${state.currentRound.course}</strong>
+          <div style="font-size:11px;color:#64748b;margin-top:2px;">消化 ${liveM.n}/18H / 打数 ${liveM.n ? liveM.totalStrokes : "-"} / パット ${liveM.totalPutts}</div>
+        </div>
+        <div style="display:flex;gap:5px;align-items:center;">
+          ${isReviewMode() ? `<button class="mini-btn primary" onclick="event.stopPropagation();exitReviewMode();switchTab('input');">入力へ戻る</button>` : `<button class="mini-btn primary" onclick="event.stopPropagation();state.analyticsScopeTarget='round';switchTab('analytics');">分析</button>`}
+        </div>
+      </div>
+      ${liveRoundExpandedInHistory ? `<div style="margin-top:8px;">${renderScorecardTable(state.currentRound.holes)}</div>` : ""}
+    `;
+  } else {
+    liveBox.style.display = "none";
+  }
+
   const filter = document.getElementById("filterCourse").value;
   const list = filter === "ALL"
     ? state.history
@@ -2259,32 +2856,60 @@ function renderHistory() {
     sumEl.textContent = "履歴なし";
   }
 
+  if (!histAutoOpened && state.history.length) { expandedHistoryId.add(state.history[0].id); histAutoOpened = true; }
   const container = document.getElementById("historyList");
-  container.innerHTML = list.map(r => {
-    const outTxt = r.outStrokes ? `OUT ${r.outStrokes}` : "";
-    const inTxt = r.inStrokes ? ` / IN ${r.inStrokes}` : "";
+  const legend = list.length ? `<div class="hh-leg"><span><i class="hh-u"></i>パー以下</span><span><i class="hh-b1"></i>ボギー</span><span><i class="hh-b2"></i>ダボ</span><span><i class="hh-b3"></i>トリ以上</span><span>小数字=パット</span></div>` : "";
+  container.innerHTML = legend + list.map(r => {
+    const open = expandedHistoryId.has(r.id);
+    const hs = Array.isArray(r.holes) ? r.holes : [];
+    const played = hs.filter(h => h.strokes !== null);
+    const d = r.totalStrokes - played.reduce((a, h) => a + h.par, 0);
+    const dTxt = d > 0 ? `+${d}` : (d === 0 ? "E" : `${d}`);
     const memoHtml = r.memo ? `<div style="font-size:11px;color:#475569;margin-top:3px;">${r.memo}</div>` : "";
+    const strip = hs.map(h => `<i class="${hhCls(h)}"></i>`).join("");
     return `
-      <div class="hist-item">
-        <div class="hist-top">
+      <div class="hist-item ${open ? 'expanded' : ''}">
+        <div class="hist-top" onclick="toggleHistoryExpand(${r.id})">
           <div>
             <div style="font-weight:800;font-size:14px;">${r.course}</div>
-            <div style="font-size:12px;color:#6b7280;">${r.date} / ${r.holesPlayed}H (${outTxt}${inTxt})</div>
+            <div style="font-size:12px;color:#6b7280;">${r.date} / ${r.holesPlayed}H</div>
             ${memoHtml}
           </div>
           <div style="text-align:right;">
-            <div style="font-weight:900;font-size:18px;color:var(--primary);">${r.totalStrokes}</div>
-            <div style="font-size:12px;color:#6b7280;">パット ${r.totalPutts}</div>
+            <div style="font-weight:900;font-size:22px;line-height:1.1;color:var(--primary);">${r.totalStrokes}</div>
+            <div style="font-size:12px;color:#6b7280;">${dTxt}・パット ${r.totalPutts}</div>
           </div>
         </div>
-        <div class="hist-actions">
-          <button class="mini-btn primary" onclick="openHistoryRound(${r.id}, 'analytics')">分析</button>
-          <button class="mini-btn" onclick="openHistoryRound(${r.id}, 'edit')">編集</button>
-          <button class="mini-btn danger" onclick="deleteHistoryRound(${r.id})">削除</button>
+        ${open ? "" : `<div class="hh-strip">${strip}</div>`}
+        <div class="hist-expand-drawer">
+          ${open ? `<div style="padding:2px 2px 0;">${hhHalf(hs, 0, "OUT")}${hhHalf(hs, 9, "IN")}</div>` : ""}
+          <div class="hist-actions">
+            <button class="mini-btn primary" onclick="openHistoryRound(${r.id}, 'analytics')">詳細分析</button>
+            <button class="mini-btn" onclick="openHistoryRound(${r.id}, 'edit')">編集</button>
+            <button class="mini-btn danger" style="margin-left:auto;" onclick="deleteHistoryRound(${r.id})">削除</button>
+          </div>
         </div>
       </div>
     `;
   }).join("");
+}
+
+function hhCls(h) {
+  if (h.strokes === null) return "hh-n";
+  const d = h.strokes - h.par;
+  return d <= 0 ? "hh-u" : "hh-b" + Math.min(d, 3);
+}
+
+function hhHalf(holes, off, name) {
+  const hs = holes.slice(off, off + 9);
+  const pl = hs.filter(h => h.strokes !== null);
+  if (!pl.length) return "";
+  const sc = pl.reduce((a, h) => a + h.strokes, 0);
+  const d = sc - pl.reduce((a, h) => a + h.par, 0);
+  const pt = hs.reduce((a, h) => a + (h.putts || 0), 0);
+  const nos = hs.map(h => `<div class="hh-no">${h.hole}</div>`).join("");
+  const cells = hs.map(h => `<div class="hh-c ${hhCls(h)}">${h.strokes === null ? "-" : h.strokes}${h.putts != null ? `<sub>${h.putts}</sub>` : ""}</div>`).join("");
+  return `<div class="hh-grid">${nos}${cells}</div><div class="hh-tot"><b>${name}</b><strong>${sc}</strong><span>${d > 0 ? "+" + d : (d === 0 ? "E" : d)}</span><u>パット ${pt}</u></div>`;
 }
 
 function exportBackupJson() {
@@ -2302,6 +2927,7 @@ function exportBackupJson() {
 }
 
 function switchTab(name) {
+  currentTabName = name;
   document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
   document.getElementById(`tab-${name}`).classList.add("active");
   document.querySelectorAll(".top-tab-btn").forEach(b => b.classList.remove("active"));
@@ -2311,6 +2937,54 @@ function switchTab(name) {
   if (name === "analytics") renderHeaderAndAnalytics();
   if (name === "history") renderHistory();
 }
+
+/* ==========================================================================
+   Conflict-Safe Flick / Swipe Tab Navigation
+   Ignores swipes originating inside .fan-wrap, svg, button, input, select, .modal-backdrop
+   ========================================================================== */
+(function initSwipeNavigation() {
+  const TAB_ORDER = ["input", "analytics", "history"];
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let ignoreSwipe = false;
+
+  document.addEventListener("touchstart", (e) => {
+    if (!e.touches || e.touches.length !== 1) {
+      ignoreSwipe = true;
+      return;
+    }
+    const target = e.target;
+    if (
+      target.closest(".modal-backdrop") ||
+      target.closest(".fan-wrap") ||
+      target.closest("svg") ||
+      target.closest(".sc-table") ||
+      target.closest("button, input, textarea, select")
+    ) {
+      ignoreSwipe = true;
+      return;
+    }
+    ignoreSwipe = false;
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+
+  document.addEventListener("touchend", (e) => {
+    if (ignoreSwipe || !e.changedTouches || e.changedTouches.length !== 1) return;
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+
+    if (Math.abs(dx) >= 68 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+      const curIdx = TAB_ORDER.indexOf(currentTabName);
+      if (curIdx === -1) return;
+      if (dx < 0 && curIdx < TAB_ORDER.length - 1) {
+        switchTab(TAB_ORDER[curIdx + 1]);
+      } else if (dx > 0 && curIdx > 0) {
+        switchTab(TAB_ORDER[curIdx - 1]);
+      }
+    }
+  }, { passive: true });
+})();
 
 function renderAll() {
   renderInput();
@@ -2425,6 +3099,7 @@ checkIncomingShareParam();
       await setDoc(ref, {
         courses: state.courses,
         fanHeatmapMode: state.fanHeatmapMode,
+        parAnalysisMode: state.parAnalysisMode,
         analyticsScopeTarget: state.analyticsScopeTarget,
         analyticsScopePeriod: state.analyticsScopePeriod,
         trendMetric: state.trendMetric,
@@ -2452,6 +3127,7 @@ checkIncomingShareParam();
         const cloudData = snap.data();
         if (Array.isArray(cloudData.courses)) state.courses = cloudData.courses;
         if (cloudData.fanHeatmapMode) state.fanHeatmapMode = cloudData.fanHeatmapMode;
+        if (cloudData.parAnalysisMode) state.parAnalysisMode = cloudData.parAnalysisMode;
         if (cloudData.analyticsScopeTarget) state.analyticsScopeTarget = cloudData.analyticsScopeTarget;
         if (cloudData.analyticsScopePeriod) state.analyticsScopePeriod = cloudData.analyticsScopePeriod;
         if (cloudData.trendMetric) state.trendMetric = cloudData.trendMetric;
@@ -2486,7 +3162,7 @@ checkIncomingShareParam();
     if (user) {
       const displayId = (user.email || "").replace("@golf-score-analysis.local", "");
       pillBtn.classList.add("connected");
-      pillBtn.textContent = `☁️${displayId}`;
+      pillBtn.textContent = `${displayId}`;
 
       try {
         const ref = doc(db, "users", user.uid);
@@ -2495,6 +3171,7 @@ checkIncomingShareParam();
           const cloudData = snap.data();
           if (Array.isArray(cloudData.courses) && cloudData.courses.length) state.courses = cloudData.courses;
           if (cloudData.fanHeatmapMode) state.fanHeatmapMode = cloudData.fanHeatmapMode;
+          if (cloudData.parAnalysisMode) state.parAnalysisMode = cloudData.parAnalysisMode;
           if (cloudData.analyticsScopeTarget) state.analyticsScopeTarget = cloudData.analyticsScopeTarget;
           if (cloudData.analyticsScopePeriod) state.analyticsScopePeriod = cloudData.analyticsScopePeriod;
           if (cloudData.trendMetric) state.trendMetric = cloudData.trendMetric;
@@ -2513,8 +3190,8 @@ checkIncomingShareParam();
       }
     } else {
       pillBtn.classList.remove("connected");
-      pillBtn.textContent = "☁️未接続";
-      updateSyncStatusUI("未ログイン");
+      pillBtn.textContent = "未接続";
+      updateSyncStatusUI("未ログイン（プレビュー用デモデータ読込済）");
     }
   });
 </script>
