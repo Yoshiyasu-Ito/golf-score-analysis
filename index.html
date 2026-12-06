@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Golf Score & Analytics v4.8</title>
+<title>Golf Score & Analytics v5.0</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root {
@@ -109,6 +109,7 @@
   .sum-item .lbl { font-size: 10px; opacity: 0.85; }
   .sum-item .val { font-size: 15px; font-weight: 800; letter-spacing: -0.3px; }
   .sum-item .sub { font-size: 10px; opacity: 0.9; }
+  .sum-item .val .over { font-size: 11px; font-weight: 800; margin-left: 5px; opacity: 0.95; letter-spacing: 0; }
 
   .review-bar {
     display: none;
@@ -289,6 +290,7 @@
     justify-content: center;
     gap: 10px;
     padding: 4px 10px;
+    position: relative;
   }
   .pm-display.filled {
     background: #f0fdfa;
@@ -308,6 +310,10 @@
     background: rgba(255,255,255,0.9);
     padding: 3px 8px;
     border-radius: 6px;
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
   }
 
   .btn-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
@@ -626,7 +632,7 @@
 
 <header>
   <div class="header-top">
-    <span class="ver-badge">v4.3</span>
+    <span class="ver-badge">v5.0</span>
     <div class="top-tabs">
       <button class="top-tab-btn active" id="tabBtnInput" onclick="switchTab('input')">入力</button>
       <button class="top-tab-btn" id="tabBtnAnalytics" onclick="switchTab('analytics')">分析</button>
@@ -637,7 +643,7 @@
   <div class="summary-strip">
     <div class="sum-item">
       <div class="lbl">スコア</div>
-      <div class="val" id="hdrScore">-</div>
+      <div class="val"><span id="hdrScore">-</span><span class="over" id="hdrOver"></span></div>
       <div class="sub" id="hdrHoles">0 / 18H</div>
     </div>
     <div class="sum-item">
@@ -853,7 +859,7 @@
     </div>
 
     <div class="card">
-      <div class="card-title"><span>1stパット</span><div class="mode-pills"><button class="mode-pill-btn" id="puttModeDiffBtn" onclick="setPuttMode('diff')">打数</button><button class="mode-pill-btn" id="puttModeCountBtn" onclick="setPuttMode('count')">回数</button></div></div>
+      <div class="card-title"><span>1stパット</span><div class="mode-pills"><button class="mode-pill-btn" id="puttModeDiffBtn" onclick="setPuttMode('diff')">パット数</button><button class="mode-pill-btn" id="puttModeCountBtn" onclick="setPuttMode('count')">回数</button></div></div>
       <div class="chart-wrap"><svg id="puttGreenSvg" viewBox="0 0 360 126" style="width:100%;height:auto"></svg></div>
     </div>
 
@@ -1513,14 +1519,14 @@ function getCountHeatColor(cnt, maxCnt) {
   return "#0d9488";
 }
 
-function getDiffHeatColor(avgDiff) {
-  if (avgDiff === null || avgDiff === undefined) return "#f8fafc";
-  if (avgDiff <= 0.4) return "#dbeafe";
-  if (avgDiff <= 1.2) return "#bbf7d0";
-  if (avgDiff <= 2.0) return "#fef08a";
-  if (avgDiff <= 3.0) return "#fed7aa";
-  if (avgDiff <= 4.0) return "#fca5a5";
-  return "#ef4444";
+function getDiffHeatColor(d) {
+  if (d === null || d === undefined) return "#f8fafc";
+  if (d < -0.5) return "#cfe6f7";
+  if (d < 0.5)  return "#cdeae6";
+  if (d < 1.5)  return "#e1f0c6";
+  if (d < 2.5)  return "#fde3b3";
+  if (d < 3.5)  return "#fbcaa6";
+  return "#f6b5b0";
 }
 
 function setFanMode(m) { state.fanHeatmapMode = m; saveState(); renderHeaderAndAnalytics(); }
@@ -1533,15 +1539,20 @@ function renderPuttGreenSummary(holes) {
   const st = {};
   ["near", "mid", "far"].forEach(k => {
     const hs = holes.filter(h => h.strokes !== null && h.putts !== null && h.firstPutt === k);
-    st[k] = { n: hs.length, d: hs.length ? hs.reduce((a, h) => a + h.putts - tg[k], 0) / hs.length : null };
+    st[k] = { n: hs.length, d: hs.length ? hs.reduce((a, h) => a + h.putts - tg[k], 0) / hs.length : null, p: hs.length ? hs.reduce((a, h) => a + h.putts, 0) / hs.length : null };
   });
   const mode = state.puttGreenMode || "diff";
   const tot = st.near.n + st.mid.n + st.far.n, mx = Math.max(st.near.n, st.mid.n, st.far.n);
-  const col0 = d => d === null ? "#e2e8f0" : d <= 0.15 ? "#cfe9d9" : d <= 0.5 ? "#fde7b0" : d <= 0.9 ? "#f8c0b8" : "#e58a7e";
+  const col0 = d => d === null ? "#e2e8f0" : d <= 0.15 ? "#cdeae6" : d <= 0.5 ? "#e1f0c6" : d <= 0.9 ? "#fde3b3" : d <= 1.3 ? "#fbcaa6" : "#f6b5b0";
   const col = k => mode === "count" ? getCountHeatColor(st[k].n, mx) : col0(st[k].d);
   const dt = k => st[k].d === null ? "-" : (st[k].d > 0 ? "+" : "") + st[k].d.toFixed(2);
   const cy = 62;
-  const z = (k, x, lbl) => `<text x="${x}" y="${cy - 17}" font-size="10" fill="#475569" text-anchor="middle">${lbl}</text><text x="${x}" y="${cy + 8}" font-size="22" font-weight="900" fill="#14281f" text-anchor="middle">${mode === "count" ? st[k].n + "回" : dt(k)}</text>${mode === "count" ? `<text x="${x}" y="${cy + 26}" font-size="13" font-weight="800" fill="#14281f" text-anchor="middle">${tot ? Math.round(st[k].n / tot * 100) : 0}%</text>` : ""}`;
+  const z = (k, x, lbl) => {
+    let big, sub = "";
+    if (mode === "count") { big = st[k].n + "回"; sub = (tot ? Math.round(st[k].n / tot * 100) : 0) + "%"; }
+    else { big = st[k].p === null ? "-" : st[k].p.toFixed(2); sub = st[k].d === null ? "" : "(" + dt(k) + ")"; }
+    return `<text x="${x}" y="${cy - 17}" font-size="10" fill="#475569" text-anchor="middle">${lbl}</text><text x="${x}" y="${cy + 8}" font-size="22" font-weight="900" fill="#14281f" text-anchor="middle">${big}</text><text x="${x}" y="${cy + 26}" font-size="13" font-weight="800" fill="#14281f" text-anchor="middle">${sub}</text>`;
+  };
   svg.innerHTML = `
     <ellipse cx="180" cy="${cy}" rx="172" ry="58" fill="${col("far")}" stroke="#cbd5e1" stroke-width="2"/>
     <ellipse cx="128" cy="${cy}" rx="120" ry="48" fill="${col("mid")}" stroke="#cbd5e1" stroke-width="2"/>
@@ -2139,7 +2150,8 @@ function renderHeaderAndAnalytics() {
   const parDiffStr = activeMetrics.n
     ? (activeMetrics.overPar > 0 ? `+${activeMetrics.overPar}` : (activeMetrics.overPar === 0 ? "E" : `${activeMetrics.overPar}`))
     : "E";
-  document.getElementById("hdrHoles").textContent = `${parDiffStr} (${activeMetrics.n}/18H)`;
+  document.getElementById("hdrOver").textContent = activeMetrics.n ? parDiffStr : "";
+  document.getElementById("hdrHoles").textContent = `${activeMetrics.n}/18H`;
 
   if (activeMetrics.predScore !== null) {
     document.getElementById("hdrPred").textContent = activeMetrics.n < 18 ? `${activeMetrics.predScore}` : `${activeMetrics.totalStrokes}`;
