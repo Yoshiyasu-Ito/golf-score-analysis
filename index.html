@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Golf Score & Analytics v5.6</title>
+<title>Golf Score & Analytics v5.7</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root {
@@ -650,7 +650,7 @@
 
 <header>
   <div class="header-top">
-    <span class="ver-badge">v5.6</span>
+    <span class="ver-badge">v5.7</span>
     <div class="top-tabs">
       <button class="top-tab-btn active" id="tabBtnInput" onclick="switchTab('input')">入力</button>
       <button class="top-tab-btn" id="tabBtnAnalytics" onclick="switchTab('analytics')">分析</button>
@@ -907,6 +907,9 @@
         <span id="trendTitleText">上達の推移（スコア）</span>
         <select id="trendMetricSelect" onchange="changeTrendMetric(this.value)" style="font-size:11px;font-weight:800;padding:4px 6px;border-radius:6px;border:1px solid var(--border);background:#f8fafc;">
           <option value="score">トータルスコア</option><option value="putt">平均パット数</option><option value="fw_rate">FW・ラフ率</option>
+        </select>
+        <select id="trendRangeSelect" onchange="changeTrendRange(this.value)" style="font-size:11px;font-weight:800;padding:4px 6px;border-radius:6px;border:1px solid var(--border);background:#f8fafc;">
+          <option value="n12">直近12回</option><option value="n24">直近24回</option><option value="y1">直近1年</option><option value="y3">直近3年</option><option value="all">全期間</option>
         </select>
       </div>
       <svg id="trendSvg" class="trend-svg" viewBox="0 0 360 170"></svg>
@@ -2135,6 +2138,7 @@ function loadState() {
       if (!state.analyticsScopeTarget) state.analyticsScopeTarget = "round";
       if (!state.analyticsScopePeriod) state.analyticsScopePeriod = "all";
       if (!state.trendMetric) state.trendMetric = "score";
+      if (!state.trendRange) state.trendRange = "n12";
       if (!Array.isArray(state.history) || (state.history.length === 0 && !state.currentRound.holes.some(h => h.strokes !== null))) {
         state = createDemoState();
         saveState();
@@ -2168,6 +2172,7 @@ function saveState() {
       analyticsScopeTarget: state.analyticsScopeTarget,
       analyticsScopePeriod: state.analyticsScopePeriod,
       trendMetric: state.trendMetric,
+      trendRange: state.trendRange,
       currentRound: state.currentRound,
       curHoleIdx: state.curHoleIdx,
       history: state.history
@@ -2784,6 +2789,12 @@ function changeAnalyticsScope() {
   renderHeaderAndAnalytics();
 }
 
+function changeTrendRange(val) {
+  state.trendRange = val;
+  saveState();
+  renderTrendChart();
+}
+
 function changeTrendMetric(val) {
   state.trendMetric = val;
   saveState();
@@ -3336,7 +3347,17 @@ function renderTrendChart() {
   sortHistory();
   let pool = [...state.history].filter(r => r.holesPlayed === 18);
 
-  const rounds = pool.reverse().slice(-12);
+  const range = state.trendRange || "n12";
+  document.getElementById("trendRangeSelect").value = range;
+  pool.reverse();   // 古い順
+  let rounds;
+  if (range === "all") rounds = pool;
+  else if (range === "n12" || range === "n24") rounds = pool.slice(-(range === "n12" ? 12 : 24));
+  else {
+    const cut = new Date(); cut.setFullYear(cut.getFullYear() - (range === "y3" ? 3 : 1));
+    const cs = cut.toISOString().slice(0, 10);
+    rounds = pool.filter(r => String(r.date || "") >= cs);
+  }
   if (rounds.length < 2) {
     card.style.display = "none";
     return;
@@ -3350,7 +3371,7 @@ function renderTrendChart() {
     tee_miss: "上達の推移（ティーミス率 %）",
     double_plus: "上達の推移（ダボ以上ホール数）"
   };
-  document.getElementById("trendTitleText").textContent = titleMap[metric] || "上達の推移";
+  document.getElementById("trendTitleText").textContent = "上達の推移";
 
   const isObOrDuff = (t) => t === "dr_ob" || t === "left_ob" || t === "right_ob" || t === "dr_duff";
 
@@ -3438,21 +3459,27 @@ function renderTrendChart() {
   });
 
 
+  const multiYear = new Set(pts.map(p => p.iso.slice(0, 4))).size > 1;
+  const many = pts.length > 14;
+  const lineScale = many ? 0.7 : 1;
+  const bestIdx = (() => { let bi = 0; pts.forEach((p, i) => { const better = metric === "fw_rate" ? dataPoints[i].val > dataPoints[bi].val : dataPoints[i].val < dataPoints[bi].val; if (better) bi = i; }); return bi; })();
+  const dateStep = many ? Math.ceil(pts.length / 7) : 1;
   // 線の濃さ・太さは前ラウンドからの間隔に連続的に対応（2週間まで濃い実線 → 半年でほぼ薄線）。しきい値なし
   for (let i = 1; i < pts.length; i++) {
     const days = Math.max(0, (new Date(pts[i].iso) - new Date(pts[i - 1].iso)) / 86400000) || 0;
     const t = Math.min(1, Math.max(0, Math.log(Math.max(days, 14) / 14) / Math.log(180 / 14)));
-    out += `<line x1="${pts[i - 1].x.toFixed(1)}" y1="${pts[i - 1].y.toFixed(1)}" x2="${pts[i].x.toFixed(1)}" y2="${pts[i].y.toFixed(1)}" stroke="#0f766e" stroke-linecap="round" stroke-width="${(2.6 - 1.2 * t).toFixed(2)}" opacity="${(1 - 0.72 * t).toFixed(2)}"/>`;
+    out += `<line x1="${pts[i - 1].x.toFixed(1)}" y1="${pts[i - 1].y.toFixed(1)}" x2="${pts[i].x.toFixed(1)}" y2="${pts[i].y.toFixed(1)}" stroke="#0f766e" stroke-linecap="round" stroke-width="${((2.6 - 1.2 * t) * lineScale).toFixed(2)}" opacity="${(1 - 0.72 * t).toFixed(2)}"/>`;
   }
-  const multiYear = new Set(pts.map(p => p.iso.slice(0, 4))).size > 1;
 
   pts.forEach((p, i) => {
     if (multiYear && (i === 0 || p.iso.slice(0, 4) !== pts[i - 1].iso.slice(0, 4))) {
       out += `<text x="${p.x.toFixed(1)}" y="${h - 4}" font-size="9" font-weight="900" fill="#0f766e" text-anchor="middle">${p.iso.slice(0, 4)}</text>`;
     }
-    out += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="#0f766e" stroke="#ffffff" stroke-width="1.5"/>`;
-    out += `<text x="${p.x.toFixed(1)}" y="${p.y - 8}" font-size="10.5" font-weight="800" fill="#111827" text-anchor="middle">${p.label}</text>`;
-    out += `<text x="${p.x.toFixed(1)}" y="${multiYear ? h - 15 : h - 8}" font-size="9" font-weight="700" fill="#6b7280" text-anchor="middle">${p.date}</text>`;
+    const last = i === pts.length - 1;
+    const hi = !many || last || i === bestIdx;
+    out += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${many ? (hi ? 3.6 : 2.2) : 4}" fill="#0f766e" stroke="#ffffff" stroke-width="${many ? 1 : 1.5}"/>`;
+    if (hi) out += `<text x="${Math.min(w - padR - 4, Math.max(padL + 4, p.x)).toFixed(1)}" y="${p.y - 8}" font-size="10.5" font-weight="800" fill="#111827" text-anchor="middle">${p.label}</text>`;
+    if (!many || i % dateStep === 0 || last) out += `<text x="${p.x.toFixed(1)}" y="${multiYear ? h - 15 : h - 8}" font-size="9" font-weight="700" fill="#6b7280" text-anchor="middle">${p.date}</text>`;
   });
 
   svg.innerHTML = out;
