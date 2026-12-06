@@ -978,6 +978,7 @@
         <button class="action-btn" style="background:var(--primary);color:#fff;min-height:44px;" onclick="applyOcrResult()">履歴に保存して分析</button>
         <button class="action-btn btn-undo" style="min-height:44px;" onclick="closeOcrModal()">閉じる</button>
       </div>
+      <button id="ocrSkipBtn" class="action-btn btn-undo" style="display:none;width:100%;margin-top:6px;min-height:40px;font-size:13px;" onclick="skipOcrQueueItem()">この画像は取り込まず次へ</button>
     </div>
     <button id="ocrCancelOnlyBtn" class="action-btn btn-undo" style="width:100%;min-height:40px;font-size:13px;" onclick="closeOcrModal()">閉じる</button>
   </div>
@@ -1780,6 +1781,8 @@ let liveRoundExpandedInHistory = false;
 let ocrDraftHoles = null;
 let ocrDetectedRows = [];
 let ocrPreset = null;
+let ocrQueue = [];
+let ocrQueueIdx = 0;
 let ocrFlags = null;
 
 function isReviewMode() {
@@ -1962,10 +1965,28 @@ function setPar(p) {
   renderAll();
 }
 
+const HOLE_MAX_STROKES = 15;   // 1ホールの打数上限
+const HOLE_MAX_PUTTS = 8;      // 打数未入力時のパット上限（打数入力後は「打数−1」まで）
+
+function ocrSetVal(i, key, el) {
+  const h = ocrDraftHoles[i];
+  let v = el.value === "" ? null : Math.round(Number(el.value));
+  if (v !== null && !isFinite(v)) v = null;
+  if (key === "strokes" && v !== null) v = Math.min(HOLE_MAX_STROKES, Math.max(1, v));
+  if (key === "putts" && v !== null) v = Math.max(0, v);
+  h[key] = v;
+  if (h.strokes !== null && h.putts !== null && h.putts > h.strokes - 1) {
+    if (key === "putts") h.putts = h.strokes - 1; else h.putts = h.strokes - 1;
+  }
+  if (ocrFlags && ocrFlags[i]) ocrFlags[i] = { fs: "ok", fp: "ok" };
+  renderOcrCellsOnly();
+}
+
 function setStrokes(s) {
   pushUndo();
   const h = getActiveRound().holes[state.curHoleIdx];
-  h.strokes = Math.max(1, s);
+  h.strokes = Math.min(HOLE_MAX_STROKES, Math.max(1, s));
+  if (h.putts !== null && h.putts > h.strokes - 1) h.putts = h.strokes - 1;
   persistActiveIfNotReview();
   renderAll();
 }
@@ -1982,7 +2003,7 @@ function adjustStrokes(delta) {
 function setPutts(p) {
   pushUndo();
   const h = getActiveRound().holes[state.curHoleIdx];
-  h.putts = Math.max(0, p);
+  h.putts = Math.min(h.strokes !== null ? h.strokes - 1 : HOLE_MAX_PUTTS, Math.max(0, p));
   persistActiveIfNotReview();
   renderAll();
 }
@@ -3229,31 +3250,23 @@ async function handleOcrFiles(event) {
   document.getElementById("ocrNotes").innerHTML = "";
   document.getElementById("ocrRowAssignBox").style.display = "";
 
-  // まず「スコアカード表」として構造ごと読み取る（Golf Network+ などの画面向け）
+  // まず「スコアカード表」として構造ごと読み取る（Golf Network+ などの画面向け）。複数枚は1枚ずつ別ラウンドとして順に取り込む
+  ocrQueue = []; ocrQueueIdx = 0;
   try {
     for (let idx = 0; idx < files.length; idx++) {
       statusMsg.textContent = `画像 ${idx + 1} / ${files.length}：表の構造を解析中...`;
       const cv = await svLoadImage(files[idx]);
       const im = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height);
-      const sess = await svAnalyze({ width: im.width, height: im.height, data: im.data }, svRec, m => { statusMsg.textContent = m + "..."; });
-      if (sess && sess.par && sess.par.filter(x => x).length >= 12) {
-        svSession = sess; svSrcCanvas = cv;
-        ocrDraftHoles = makeBlankHoles(state.currentRound.course);
-        sess.par.forEach((p, i) => { if (p && ocrDraftHoles[i]) ocrDraftHoles[i].par = p; });
-        ocrDetectedRows = [];
-        ocrPreset = {
-          date: sess.header && sess.header.date,
-          course: sess.header && sess.header.course ? svFuzzyCourse(sess.header.course) : ""
-        };
-        showOcrPlayerPicker();
-        statusMsg.textContent = "読み取るプレーヤーを選んでください。";
-        cancelOnly.style.display = "none";
-        editorBody.style.display = "block";
-        renderOcrEditor();
-        return;
-      }
+      const sess = await svAnalyze({ width: im.width, height: im.height, data: im.data }, svRec, m => { statusMsg.textContent = `画像 ${idx + 1} / ${files.length}：${m}...`; });
+      if (sess && sess.par && sess.par.filter(x => x).length >= 12) ocrQueue.push({ sess, cv });
     }
   } catch (e) { console.warn("structured OCR failed", e); }
+  if (ocrQueue.length) {
+    cancelOnly.style.display = "none";
+    editorBody.style.display = "block";
+    loadOcrQueueItem();
+    return;
+  }
 
   statusMsg.textContent = "表の構造を検出できなかったため、簡易読み取りに切り替えます...";
   const allRows = [];
@@ -3283,6 +3296,29 @@ async function handleOcrFiles(event) {
   cancelOnly.style.display = "none";
   editorBody.style.display = "block";
   renderOcrEditor();
+}
+
+function loadOcrQueueItem() {
+  const item = ocrQueue[ocrQueueIdx];
+  const sess = item.sess;
+  svSession = sess; svSrcCanvas = item.cv;
+  ocrDraftHoles = makeBlankHoles(state.currentRound.course);
+  sess.par.forEach((p, i) => { if (p && ocrDraftHoles[i]) ocrDraftHoles[i].par = p; });
+  ocrDetectedRows = []; ocrFlags = null; ocrNotesData = [];
+  ocrPreset = {
+    date: sess.header && sess.header.date,
+    course: sess.header && sess.header.course ? svFuzzyCourse(sess.header.course) : ""
+  };
+  const total = ocrQueue.length;
+  document.getElementById("ocrStatusMsg").textContent = (total > 1 ? `${ocrQueueIdx + 1} / ${total} 枚目：` : "") + "読み取るプレーヤーを選んでください。";
+  const skip = document.getElementById("ocrSkipBtn");
+  if (skip) skip.style.display = ocrQueueIdx < total - 1 ? "block" : "none";
+  showOcrPlayerPicker();
+  renderOcrEditor();
+}
+
+function skipOcrQueueItem() {
+  if (ocrQueueIdx < ocrQueue.length - 1) { ocrQueueIdx++; loadOcrQueueItem(); }
 }
 
 function showOcrPlayerPicker() {
@@ -3399,8 +3435,8 @@ function renderOcrCellsOnly() {
           <option value="4" ${h.par === 4 ? 'selected' : ''}>P4</option>
           <option value="5" ${h.par === 5 ? 'selected' : ''}>P5</option>
         </select>
-        <input type="number" min="1" max="15" placeholder="打" value="${h.strokes ?? ''}" onchange="ocrDraftHoles[${i}].strokes = this.value ? Number(this.value) : null; this.parentNode.classList.remove('w-warn','w-corr')">
-        <input type="number" min="0" max="8" placeholder="パ" value="${h.putts ?? ''}" onchange="ocrDraftHoles[${i}].putts = this.value ? Number(this.value) : null">
+        <input type="number" min="1" max="15" placeholder="打" value="${h.strokes ?? ''}" onchange="ocrSetVal(${i}, 'strokes', this)">
+        <input type="number" min="0" max="8" placeholder="パ" value="${h.putts ?? ''}" onchange="ocrSetVal(${i}, 'putts', this)">
       `;
       wrap.appendChild(cell);
     }
@@ -3473,13 +3509,19 @@ function applyOcrResult() {
   saveState();
   initCourseSelect();
   renderAll();
+  if (ocrPreset && ocrQueueIdx < ocrQueue.length - 1) {
+    ocrQueueIdx++;
+    loadOcrQueueItem();
+    document.getElementById("ocrStatusMsg").textContent = `保存しました。` + document.getElementById("ocrStatusMsg").textContent;
+    return;
+  }
   closeOcrModal();
   switchTab('analytics');
 }
 
 function closeOcrModal() {
   document.getElementById("ocrModal").classList.remove("open");
-  svSession = null; svSrcCanvas = null; ocrFlags = null; ocrPreset = null;
+  svSession = null; svSrcCanvas = null; ocrFlags = null; ocrPreset = null; ocrQueue = []; ocrQueueIdx = 0;
 }
 
 function saveRoundToHistory() {
