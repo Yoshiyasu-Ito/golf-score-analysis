@@ -553,6 +553,17 @@
     text-align: center;
     background: #f8fafc;
   }
+  .ocr-cell.w-warn { border-color:#f59e0b; background:#fffbeb; }
+  .ocr-cell.w-corr { border-color:#38bdf8; background:#f0f9ff; }
+  .ocr-note { font-size:11px; font-weight:700; border-radius:8px; padding:6px 8px; margin-bottom:6px; line-height:1.5; }
+  .ocr-note.ok { background:#ecfdf5; color:#047857; }
+  .ocr-note.info { background:#f0f9ff; color:#0369a1; }
+  .ocr-note.warn { background:#fffbeb; color:#b45309; }
+  .ocr-player { display:flex; gap:8px; align-items:center; width:100%; border:1px solid #cbd5e1; background:#fff; border-radius:10px; padding:6px 8px; margin-bottom:6px; cursor:pointer; }
+  .ocr-player canvas { max-width:62%; height:auto; border-radius:6px; }
+  .ocr-player b { font-size:20px; margin-left:auto; color:var(--primary); }
+  .hist-date-edit { display:flex; gap:6px; margin:2px 0 8px; }
+  .hist-date-edit input { flex:1; min-width:0; border:1px solid #cbd5e1; border-radius:8px; padding:6px 8px; font-size:13px; font-weight:700; background:#fff; }
   .ocr-cell .h { font-size: 10px; font-weight: 800; color: #64748b; }
   .ocr-cell select, .ocr-cell input {
     width: 100%;
@@ -855,7 +866,7 @@
     </div>
 
     <div class="card">
-      <div class="card-title"><span>距離別パット数</span><div class="mode-pills"><button class="mode-pill-btn" id="puttModeDiffBtn" onclick="setPuttMode('diff')">パット数</button><button class="mode-pill-btn" id="puttModeCountBtn" onclick="setPuttMode('count')">回数</button></div></div>
+      <div class="card-title"><span>1stパット</span><div class="mode-pills"><button class="mode-pill-btn" id="puttModeDiffBtn" onclick="setPuttMode('diff')">パット数</button><button class="mode-pill-btn" id="puttModeCountBtn" onclick="setPuttMode('count')">回数</button></div></div>
       <div class="chart-wrap"><svg id="puttGreenSvg" viewBox="0 0 360 126" style="width:100%;height:auto"></svg></div>
     </div>
 
@@ -909,6 +920,7 @@
         </select>
       </div>
       <div id="courseSummary" style="font-size:13px;color:#374151;margin-bottom:8px;font-weight:700;"></div>
+      <datalist id="courseDatalist"></datalist>
       <div id="historyList"></div>
     </div>
 
@@ -950,6 +962,8 @@
       <input id="ocrCourseInput" class="field-inp" type="text" placeholder="コース名">
       <input id="ocrDateInput" class="field-inp" type="date">
 
+      <div id="ocrPlayerBox" style="display:none;margin-bottom:10px;"></div>
+      <div id="ocrNotes"></div>
       <div id="ocrRowAssignBox" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px;margin-bottom:10px;">
         <div style="font-size:11px;font-weight:800;color:#475569;margin-bottom:6px;">検出された数字行の役割（任意で変更可）</div>
         <div id="ocrRowSelectors"></div>
@@ -968,6 +982,634 @@
     <button id="ocrCancelOnlyBtn" class="action-btn btn-undo" style="width:100%;min-height:40px;font-size:13px;" onclick="closeOcrModal()">閉じる</button>
   </div>
 </div>
+
+<script>
+/* ===== Scorecard Vision（スコアカード画像の読み取り） ===== */
+/* ==========================================================================
+   Scorecard Vision（スコアカード画像の構造解析）
+   - 画像から「選手ごとのスコア帯」「前半/後半のセル列」「Par行」を画素で検出
+   - 各セルの背景色（パー/ボギー/ダボ/トリ以上）を判定
+   - 大きい数字（打数）と小さい添え字（パット）を図形の大きさで分離して取り出す
+   ========================================================================== */
+const SV_COLORS = [
+  { cls: 0, rgb: [9, 162, 211] },   // パー（水色）
+  { cls: 1, rgb: [7, 52, 120] },    // ボギー（濃い青）
+  { cls: 2, rgb: [34, 86, 7] },     // ダボ（緑）
+  { cls: 3, rgb: [58, 58, 58] }     // トリ以上（濃いグレー）
+];
+
+function svMedianArr(arr) {
+  const a = Array.from(arr).sort((p, q) => p - q);
+  return a.length ? a[a.length >> 1] : 0;
+}
+
+function svPrep(img) {
+  const w = img.width, h = img.height, d = img.data;
+  const L = new Float32Array(w * h), S = new Float32Array(w * h);
+  for (let i = 0, p = 0; i < w * h; i++, p += 4) {
+    const r = d[p], g = d[p + 1], b = d[p + 2];
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    L[i] = 0.299 * r + 0.587 * g + 0.114 * b;
+    S[i] = mx > 0 ? (mx - mn) / mx : 0;
+  }
+  return { w, h, L, S, data: d };
+}
+
+/* 選手ごとのスコア帯（色付きセルが横に連なる行）を検出 */
+function svFindBands(P) {
+  const { w, h, L, S } = P;
+  const x0 = Math.floor(w * 0.12), x1 = Math.floor(w * 0.92);
+  const frac = new Float32Array(h), full = new Float32Array(h);
+  for (let y = 0; y < h; y++) {
+    let c = 0, f = 0;
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const on = L[i] < 150 || (S[i] > 0.35 && L[i] < 205);
+      if (on) { f++; if (x >= x0 && x < x1) c++; }
+    }
+    frac[y] = c / (x1 - x0);
+    full[y] = f / w;
+  }
+  const raw = [];
+  let s = -1;
+  for (let y = 0; y <= h; y++) {
+    let on = false;
+    if (y < h) {
+      const sm = (frac[Math.max(0, y - 1)] + frac[y] + frac[Math.min(h - 1, y + 1)]) / 3;
+      on = sm > 0.35 && full[y] < 0.97;   // 全面が黒い余白は除外
+    }
+    if (on && s < 0) s = y;
+    if (!on && s >= 0) { raw.push({ y0: s, y1: y - 1 }); s = -1; }
+  }
+  const cand = raw.filter(b => b.y1 - b.y0 + 1 >= 12);
+  if (!cand.length) return { bands: [], frac };
+  const hs = cand.map(b => b.y1 - b.y0 + 1).sort((a, b) => a - b);
+  const med = hs[hs.length >> 1];
+  const bands = cand.filter(b => {
+    const bh = b.y1 - b.y0 + 1;
+    return bh >= med * 0.6 && bh <= med * 1.6;
+  });
+  return { bands, frac };
+}
+
+/* 前半(OUT)・後半(IN)のセル列（色付きの帯が横に続く範囲）を検出 */
+function svFindGroups(P, bands) {
+  const { w, L } = P;
+  const rows = [];
+  for (const b of bands) for (let y = b.y0 + 2; y <= b.y1 - 2; y++) rows.push(y);
+  if (!rows.length) return [];
+  const buf = new Float32Array(rows.length);
+  const med = new Float32Array(w);
+  for (let x = 0; x < w; x++) {
+    for (let k = 0; k < rows.length; k++) buf[k] = L[rows[k] * w + x];
+    med[x] = svMedianArr(buf);
+  }
+  const runs = [];
+  let s = -1;
+  for (let x = 0; x <= w; x++) {
+    const on = x < w && med[x] < 190;
+    if (on && s < 0) s = x;
+    if (!on && s >= 0) { runs.push({ x0: s, x1: x - 1 }); s = -1; }
+  }
+  const merged = [];
+  for (const r of runs) {
+    const last = merged[merged.length - 1];
+    if (last && r.x0 - last.x1 - 1 <= 8) last.x1 = r.x1; else merged.push({ x0: r.x0, x1: r.x1 });
+  }
+  if (!merged.length) return [];
+  const maxW = Math.max(...merged.map(r => r.x1 - r.x0 + 1));
+  let groups = merged.filter(r => (r.x1 - r.x0 + 1) >= maxW * 0.5);
+  if (groups.length > 2) {
+    groups = groups.sort((a, b) => (b.x1 - b.x0) - (a.x1 - a.x0)).slice(0, 2).sort((a, b) => a.x0 - b.x0);
+  }
+  return groups;
+}
+
+/* Par行（最初の選手帯の直上）のy範囲を推定 */
+function svFindParRow(P, bands, groups) {
+  const { w, h, L, S } = P;
+  const b0 = bands[0];
+  const bandH = b0.y1 - b0.y0 + 1;
+  const gx0 = groups[0].x0, gx1 = groups[groups.length - 1].x1;
+  const isLine = y => {
+    let c = 0;
+    for (let x = gx0; x <= gx1; x++) { const i = y * w + x; if (L[i] < 170 || (S[i] > 0.3 && L[i] < 205)) c++; }
+    return c / (gx1 - gx0 + 1) >= 0.9;
+  };
+  let sep = -1;
+  for (let y = b0.y0 - 6; y >= Math.max(0, b0.y0 - Math.round(bandH * 1.6)); y--) {
+    if (isLine(y)) { sep = y; break; }
+  }
+  const y1 = b0.y0 - 2;
+  const y0 = sep >= 0 ? sep + 2 : Math.max(0, b0.y0 - Math.round(bandH * 0.9));
+  return { y0, y1, sep };
+}
+
+/* ヘッダー領域の下端（表の上の最初の区切り線）を推定 */
+function svHeaderBottom(P, groups) {
+  const { w, h, L, S } = P;
+  const gx0 = groups[0].x0, gx1 = groups[groups.length - 1].x1;
+  for (let y = 0; y < Math.floor(h * 0.4); y++) {
+    let c = 0;
+    for (let x = gx0; x <= gx1; x++) { const i = y * w + x; if (L[i] < 170 || (S[i] > 0.3 && L[i] < 205)) c++; }
+    if (c / (gx1 - gx0 + 1) >= 0.9) return y;
+  }
+  return Math.floor(h * 0.15);
+}
+
+/* 領域内の背景色（チャンネルごとの中央値）と、各画素の「背景からの距離」を求める */
+function svRegion(P, x0, y0, x1, y1) {
+  x0 = Math.max(0, Math.round(x0)); y0 = Math.max(0, Math.round(y0));
+  x1 = Math.min(P.w - 1, Math.round(x1)); y1 = Math.min(P.h - 1, Math.round(y1));
+  const w = x1 - x0 + 1, h = y1 - y0 + 1;
+  if (w < 2 || h < 2) return null;
+  const rr = [], gg = [], bb = [];
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const p = (y * P.w + x) * 4;
+    rr.push(P.data[p]); gg.push(P.data[p + 1]); bb.push(P.data[p + 2]);
+  }
+  const bg = [svMedianArr(rr), svMedianArr(gg), svMedianArr(bb)];
+  const dist = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const p = ((y0 + y) * P.w + (x0 + x)) * 4;
+    dist[y * w + x] = Math.max(Math.abs(P.data[p] - bg[0]), Math.abs(P.data[p + 1] - bg[1]), Math.abs(P.data[p + 2] - bg[2]));
+  }
+  return { x0, y0, w, h, bg, dist };
+}
+
+function svClassifyColor(bg) {
+  let best = null, bd = 1e9;
+  for (const c of SV_COLORS) {
+    const d = Math.hypot(bg[0] - c.rgb[0], bg[1] - c.rgb[1], bg[2] - c.rgb[2]);
+    if (d < bd) { bd = d; best = c; }
+  }
+  return bd <= 45 ? best.cls : null;   // 既知の色に近くなければ不明
+}
+
+function svComponents(mask, w, h) {
+  const label = new Int32Array(w * h);
+  const comps = [];
+  const stack = [];
+  for (let s = 0; s < w * h; s++) {
+    if (!mask[s] || label[s]) continue;
+    const id = comps.length + 1;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1, area = 0;
+    stack.push(s); label[s] = id;
+    while (stack.length) {
+      const p = stack.pop();
+      const px = p % w, py = (p / w) | 0;
+      area++;
+      if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        const nx = px + dx, ny = py + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const q = ny * w + nx;
+        if (mask[q] && !label[q]) { label[q] = id; stack.push(q); }
+      }
+    }
+    comps.push({ id, x0, y0, x1, y1, area });
+  }
+  return { comps, label };
+}
+
+/* 領域内の文字を「大きい数字（main）」と「右下の小さい数字（sub）」に分ける */
+function svSplitGlyphs(reg, refH, opts) {
+  opts = opts || {};
+  const thr = opts.thr || 70;
+  const mask = new Uint8Array(reg.w * reg.h);
+  for (let i = 0; i < mask.length; i++) mask[i] = reg.dist[i] > thr ? 1 : 0;
+  const { comps, label } = svComponents(mask, reg.w, reg.h);
+  const big = comps.filter(c => (c.y1 - c.y0 + 1) >= refH * (opts.mainRatio || 0.42) && c.area >= 8);
+  if (!big.length) return { main: null, sub: null, reg, label, comps };
+  const u = list => ({
+    x0: Math.min(...list.map(c => c.x0)), y0: Math.min(...list.map(c => c.y0)),
+    x1: Math.max(...list.map(c => c.x1)), y1: Math.max(...list.map(c => c.y1)),
+    ids: list.map(c => c.id)
+  });
+  const main = u(big);
+  let sub = null;
+  if (!opts.noSub) {
+    const my = (main.y0 + main.y1) / 2;
+    const subs = comps.filter(c =>
+      !big.includes(c) && c.area >= 5 && (c.y1 - c.y0 + 1) >= refH * 0.12 &&
+      (c.y0 + c.y1) / 2 > my && (c.x0 + c.x1) / 2 > main.x1 - 2);
+    if (subs.length) sub = u(subs);
+  }
+  return { main, sub, reg, label, comps };
+}
+
+/* 認識用の画像を作る（文字は白地に黒、拡大して滑らかに補間） */
+function svInkImage(reg, label, bb, targetH, pad) {
+  const bw = bb.x1 - bb.x0 + 1, bh = bb.y1 - bb.y0 + 1;
+  const sc = targetH / bh;
+  const W = Math.max(8, Math.round(bw * sc)) + pad * 2, H = Math.round(bh * sc) + pad * 2;
+  let dmax = 1;
+  for (let y = bb.y0; y <= bb.y1; y++) for (let x = bb.x0; x <= bb.x1; x++) dmax = Math.max(dmax, reg.dist[y * reg.w + x]);
+  const keep = new Set(bb.ids);
+  const ink = (x, y) => {
+    if (x < bb.x0 - 1 || x > bb.x1 + 1 || y < bb.y0 - 1 || y > bb.y1 + 1) return 0;
+    const cx = Math.min(reg.w - 1, Math.max(0, x)), cy = Math.min(reg.h - 1, Math.max(0, y));
+    const lb = label[cy * reg.w + cx];
+    if (lb && !keep.has(lb)) return 0;      // 他の文字の画素は消す
+    const d = reg.dist[cy * reg.w + cx];
+    return Math.min(1, Math.max(0, (d - 0.15 * dmax) / (0.7 * dmax)));
+  };
+  const out = new Uint8ClampedArray(W * H * 4);
+  for (let oy = 0; oy < H; oy++) for (let ox = 0; ox < W; ox++) {
+    const sx = (ox - pad + 0.5) / sc - 0.5 + bb.x0, sy = (oy - pad + 0.5) / sc - 0.5 + bb.y0;
+    const fx = Math.floor(sx), fy = Math.floor(sy), tx = sx - fx, ty = sy - fy;
+    const v = ink(fx, fy) * (1 - tx) * (1 - ty) + ink(fx + 1, fy) * tx * (1 - ty) +
+              ink(fx, fy + 1) * (1 - tx) * ty + ink(fx + 1, fy + 1) * tx * ty;
+    const g = Math.round(255 * (1 - v));
+    const p = (oy * W + ox) * 4;
+    out[p] = out[p + 1] = out[p + 2] = g; out[p + 3] = 255;
+  }
+  return { width: W, height: H, data: out };
+}
+
+/* 領域全体を「文字=黒・背景=白」に正規化して拡大（ヘッダーなど、行単位の認識用） */
+function svInkRegion(reg, scale, pad) {
+  const W = Math.round(reg.w * scale) + pad * 2, H = Math.round(reg.h * scale) + pad * 2;
+  let dmax = 1;
+  for (let i = 0; i < reg.dist.length; i++) dmax = Math.max(dmax, reg.dist[i]);
+  const ink = (x, y) => {
+    if (x < 0 || y < 0 || x >= reg.w || y >= reg.h) return 0;
+    return Math.min(1, Math.max(0, (reg.dist[y * reg.w + x] - 0.12 * dmax) / (0.6 * dmax)));
+  };
+  const out = new Uint8ClampedArray(W * H * 4);
+  for (let oy = 0; oy < H; oy++) for (let ox = 0; ox < W; ox++) {
+    const sx = (ox - pad + 0.5) / scale - 0.5, sy = (oy - pad + 0.5) / scale - 0.5;
+    const fx = Math.floor(sx), fy = Math.floor(sy), tx = sx - fx, ty = sy - fy;
+    const v = ink(fx, fy) * (1 - tx) * (1 - ty) + ink(fx + 1, fy) * tx * (1 - ty) +
+              ink(fx, fy + 1) * (1 - tx) * ty + ink(fx + 1, fy + 1) * tx * ty;
+    const g = Math.round(255 * (1 - v));
+    const p = (oy * W + ox) * 4;
+    out[p] = out[p + 1] = out[p + 2] = g; out[p + 3] = 255;
+  }
+  return { width: W, height: H, data: out };
+}
+
+/* ヘッダー領域の文字行（y範囲）を水平投影で分ける */
+function svHeaderLines(P, x0, x1, yEnd) {
+  const reg = svRegion(P, x0, 0, x1, yEnd);
+  if (!reg) return [];
+  const rows = new Float32Array(reg.h);
+  for (let y = 0; y < reg.h; y++) {
+    let c = 0;
+    for (let x = 0; x < reg.w; x++) if (reg.dist[y * reg.w + x] > 60) c++;
+    rows[y] = c;
+  }
+  const lines = [];
+  let s = -1;
+  for (let y = 0; y <= reg.h; y++) {
+    const on = y < reg.h && rows[y] >= 2;
+    if (on && s < 0) s = y;
+    if (!on && s >= 0) { if (y - s >= 7) lines.push({ y0: s, y1: y - 1 }); s = -1; }
+  }
+  // 近接する行を結合（文字の上下の点などで分断された場合）
+  const merged = [];
+  for (const l of lines) {
+    const last = merged[merged.length - 1];
+    if (last && l.y0 - last.y1 <= 3) last.y1 = l.y1; else merged.push({ y0: l.y0, y1: l.y1 });
+  }
+  return merged;
+}
+
+/* ==========================================================================
+   読み取りパイプライン（rec: {digits(img,{psm,whitelist}), text(img,lang,psm)} を渡す）
+   ========================================================================== */
+function svParseInt(t) {
+  const m = String(t || "").match(/\d+/);
+  return m ? parseInt(m[0], 10) : null;
+}
+
+async function svReadDigits(rec, reg, label, bb, targetH, whitelist) {
+  if (!bb) return { v: null, conf: 0 };
+  const im = svInkImage(reg, label, bb, targetH || 40, 16);
+  const r = await rec.digits(im, { psm: 7, whitelist: whitelist || "0123456789" });
+  return { v: svParseInt(r.text), conf: r.conf || 0 };
+}
+
+function svGroupCells(sess, band, gi, k) {
+  const g = sess.groups[gi];
+  const pitch = (g.x1 - g.x0 + 1) / 9;
+  const ins = Math.max(3, Math.round(pitch * 0.07));
+  return { x0: g.x0 + k * pitch + ins, x1: g.x0 + (k + 1) * pitch - ins, y0: band.y0 + 2, y1: band.y1 - 1 };
+}
+
+/* 前半/後半の合計欄・Gross欄の位置（白い欄が表の右側に並ぶ） */
+function svTotalsRects(sess) {
+  const g = sess.groups;
+  if (g.length < 2) return null;
+  const subW = g[1].x0 - g[0].x1 - 1;
+  const W = sess.P.w;
+  const r = (xa, xb) => (xa >= W - 8 ? null : { xa: xa + 3, xb: Math.min(W - 1, xb) - 3 });
+  return {
+    out: r(g[0].x1 + 1, g[1].x0 - 1),
+    in: r(g[1].x1 + 1, g[1].x1 + subW),
+    gross: r(g[1].x1 + subW + 1, g[1].x1 + 2 * subW)
+  };
+}
+
+async function svReadPar(sess, rec) {
+  const { P, groups, parRow } = sess;
+  const refH = parRow.y1 - parRow.y0 + 1;
+  const par = [];
+  for (const g of groups) {
+    const pitch = (g.x1 - g.x0 + 1) / 9;
+    const ins = Math.max(3, Math.round(pitch * 0.07));
+    for (let k = 0; k < 9; k++) {
+      const reg = svRegion(P, g.x0 + k * pitch + ins, parRow.y0, g.x0 + (k + 1) * pitch - ins, parRow.y1);
+      if (!reg) { par.push(null); continue; }
+      const sp = svSplitGlyphs(reg, refH, { noSub: true });
+      const r = await svReadDigits(rec, reg, sp.label, sp.main, 40);
+      par.push(r.v >= 3 && r.v <= 6 ? r.v : null);
+    }
+  }
+  return par;
+}
+
+async function svReadTotals(sess, rec, bi) {
+  const { P, bands } = sess;
+  const rects = svTotalsRects(sess);
+  const res = { out: null, in: null, gross: null };
+  if (!rects) return res;
+  const b = bands[bi], bandH = b.y1 - b.y0 + 1;
+  for (const key of ["out", "in", "gross"]) {
+    const rc = rects[key];
+    if (!rc) continue;
+    const reg = svRegion(P, rc.xa, b.y0 + 2, rc.xb, b.y1 - 1);
+    if (!reg) continue;
+    const sp = svSplitGlyphs(reg, bandH);
+    const m = await svReadDigits(rec, reg, sp.label, sp.main, 40);
+    let s = { v: null };
+    if (key !== "gross") s = await svReadDigits(rec, reg, sp.label, sp.sub, 40);
+    res[key] = { s: m.v, p: s.v };
+  }
+  return res;
+}
+
+/* ヘッダー（日付・コース名）を日本語モデルで読む */
+async function svReadHeader(sess, rec) {
+  const { P, hb } = sess;
+  const out = { date: null, course: null, lines: [] };
+  try {
+    const x0 = Math.round(P.w * 0.065);
+    const lines = svHeaderLines(P, x0, P.w - 1, Math.max(12, hb - 2)).slice(0, 3);
+    for (const l of lines) {
+      const reg = svRegion(P, x0, l.y0 - 3, P.w - 1, l.y1 + 3);
+      if (!reg) continue;
+      const im = svInkRegion(reg, 3, 16);
+      const t = (await rec.text(im, "jpn", 7) || "").replace(/\s+/g, "");
+      out.lines.push(t);
+    }
+  } catch (e) { return out; }
+  for (const t of out.lines) {
+    if (!out.date) {
+      let m = t.match(/(20\d{2})年(\d{1,2})月(\d{1,2})日/) || t.match(/(20\d{2})[\/.\-](\d{1,2})[\/.\-](\d{1,2})/);
+      if (m) {
+        const mo = +m[2], d = +m[3];
+        if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) out.date = `${m[1]}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      }
+    }
+  }
+  for (const t of out.lines) {
+    if (/\d{4}年/.test(t)) continue;
+    const jp = (t.split("/")[0] || "").replace(/[^぀-ヿ一-鿿・ー]/g, "");
+    if (jp.length >= 4) { out.course = jp; break; }
+  }
+  return out;
+}
+
+/* 画像全体の構造を解析し、Par行・各選手の合計・ヘッダーを読む（選手ごとのセル読み取りは後で） */
+async function svAnalyze(img, rec, progress) {
+  progress = progress || function () {};
+  const P = svPrep(img);
+  const fb = svFindBands(P);
+  if (!fb.bands.length) return null;
+  const groups = svFindGroups(P, fb.bands);
+  if (!groups.length) return null;
+  const sess = { P, bands: fb.bands, groups, parRow: svFindParRow(P, fb.bands, groups), hb: svHeaderBottom(P, groups) };
+  progress("表の構造を検出しました（選手 " + sess.bands.length + " 人）");
+  sess.par = await svReadPar(sess, rec);
+  progress("Par を読み取りました");
+  sess.totals = [];
+  for (let i = 0; i < sess.bands.length; i++) sess.totals.push(await svReadTotals(sess, rec, i));
+  progress("合計欄を読み取りました");
+  sess.header = await svReadHeader(sess, rec);
+  progress("日付・コース名を読み取りました");
+  return sess;
+}
+
+/* 選手1人分（18ホール）の打数・パットを読み、色と合計で検算・補正する */
+async function svReadPlayer(sess, rec, bi, progress) {
+  const { P, bands } = sess;
+  const b = bands[bi], bandH = b.y1 - b.y0 + 1;
+  const nb = bands[bi + 1];
+  const dy0 = b.y1 + 3, dy1 = nb ? nb.y0 - 3 : Math.min(P.h - 1, b.y1 + bandH - 4);
+  const cells = [];
+  const total = sess.groups.length * 9;
+  for (let gi = 0; gi < sess.groups.length; gi++) {
+    for (let k = 0; k < 9; k++) {
+      const rc = svGroupCells(sess, b, gi, k);
+      const reg = svRegion(P, rc.x0, rc.y0, rc.x1, rc.y1);
+      const cell = { cls: null, S: null, Sconf: 0, p: null, pconf: 0, N: null };
+      if (reg) {
+        cell.cls = svClassifyColor(reg.bg);
+        const sp = svSplitGlyphs(reg, bandH);
+        if (sp.main) {
+          const m = await svReadDigits(rec, reg, sp.label, sp.main, 40);
+          cell.S = m.v; cell.Sconf = m.conf;
+          if (sp.sub) { const s = await svReadDigits(rec, reg, sp.label, sp.sub, 40); cell.p = s.v; cell.pconf = s.conf; }
+          if (cell.cls === 3) {   // トリ以上は下段の「+N」も読んで照合
+            const r2 = svRegion(P, rc.x0, dy0, rc.x1, dy1);
+            if (r2) {
+              const mask = new Uint8Array(r2.w * r2.h);
+              for (let i = 0; i < mask.length; i++) mask[i] = r2.dist[i] > 70 ? 1 : 0;
+              const cc = svComponents(mask, r2.w, r2.h);
+              const cs = cc.comps.filter(c => c.area >= 5 && (c.y1 - c.y0 + 1) >= bandH * 0.15 && (c.x1 - c.x0 + 1) <= r2.w * 0.8);
+              if (cs.length) {
+                const bb = {
+                  x0: Math.min(...cs.map(c => c.x0)), y0: Math.min(...cs.map(c => c.y0)),
+                  x1: Math.max(...cs.map(c => c.x1)), y1: Math.max(...cs.map(c => c.y1)), ids: cs.map(c => c.id)
+                };
+                const n = await svReadDigits(rec, r2, cc.label, bb, 40, "+0123456789");
+                cell.N = n.v;
+              }
+            }
+          }
+        }
+      }
+      cells.push(cell);
+      progress && progress(cells.length, total);
+    }
+  }
+  return svReconcile(sess.par, cells, sess.totals[bi]);
+}
+
+/* 読み取り結果の検算：色（パー/ボギー/ダボ）・下段の+N・前半/後半の合計で補正し、怪しい箇所に印を付ける */
+function svReconcile(par, cells, totals) {
+  const notes = [];
+  const n = cells.length;
+  let agree = 0, cnt = 0;
+  cells.forEach((c, i) => {
+    if (par[i] && c.S != null && c.cls != null && c.cls <= 2) { cnt++; if (c.S - par[i] === c.cls) agree++; }
+  });
+  const trust = cnt < 4 || agree / cnt >= 0.6;
+  const st = cells.map((c, i) => {
+    const P = par[i] || null;
+    const S = (c.S != null && c.S >= 1 && c.S <= 20) ? c.S : null;
+    let v = null, flag = "ok", alts = [], was = null;
+    if (P && c.cls != null && c.cls <= 2) {
+      const e = P + c.cls;
+      if (S === e) v = e;
+      else if (trust) { v = e; flag = "corr"; was = S; if (S != null) alts.push(S); }
+      else { v = S != null ? S : e; flag = "warn"; if (S != null) alts.push(e); }
+    } else if (P && c.cls === 3) {
+      const cs = [];
+      if (S != null && S - P >= 3) cs.push(S);
+      if (c.N != null && c.N >= 3 && c.N <= 15) cs.push(P + c.N);
+      const u = Array.from(new Set(cs));
+      if (u.length === 1) v = u[0];
+      else if (u.length === 2) {
+        // 打数の読みと「+N」が食い違う：読み取りの自信が高い方を採用し、もう一方は候補に残す
+        const nv = P + c.N;
+        if (c.Sconf >= 90) { v = S; alts.push(nv); } else { v = nv; alts.push(S); }
+        flag = "warn";
+      }
+      else { v = S; flag = "warn"; }
+    } else {
+      v = S;
+      if (S == null || (P && (S < P - 3 || S > P + 9))) flag = "warn";
+    }
+    return { v, flag, alts: alts.filter(a => a != null && a !== v), was };
+  });
+
+  // 前半/後半の打数合計との照合
+  const halves = [{ name: "前半", from: 0, to: Math.min(9, n), key: "out" }];
+  if (n > 9) halves.push({ name: "後半", from: 9, to: n, key: "in" });
+  let checked = 0, matched = 0;
+  halves.forEach(h => {
+    const t = totals && totals[h.key] ? totals[h.key].s : null;
+    if (t == null) return;
+    const idxs = []; for (let i = h.from; i < h.to; i++) idxs.push(i);
+    if (idxs.some(i => st[i].v == null)) return;
+    const sum = () => idxs.reduce((a, i) => a + st[i].v, 0);
+    checked++;
+    if (sum() === t) { matched++; return; }
+    const alt = idxs.filter(i => st[i].alts.length);
+    const sols = [];
+    if (alt.length && alt.length <= 8) {
+      const rec = (j, cur, chg) => {
+        if (j === alt.length) {
+          const s = idxs.reduce((a, i) => a + (cur[i] !== undefined ? cur[i] : st[i].v), 0);
+          if (s === t) sols.push({ cur: Object.assign({}, cur), chg });
+          return;
+        }
+        const i = alt[j];
+        rec(j + 1, cur, chg);
+        for (const a of st[i].alts) { cur[i] = a; rec(j + 1, cur, chg + 1); delete cur[i]; }
+      };
+      rec(0, {}, 0);
+    }
+    const best = sols.filter(s => s.chg > 0);
+    const minChg = best.length ? Math.min(...best.map(s => s.chg)) : 0;
+    const top = best.filter(s => s.chg === minChg);
+    if (top.length === 1) {
+      Object.keys(top[0].cur).forEach(i => { st[i].was = st[i].v; st[i].v = top[0].cur[i]; st[i].flag = "corr"; st[i].alts = []; });
+      matched++;
+      notes.push({ type: "info", text: h.name + "の打数を合計（" + t + "）に合わせて補正しました" });
+    } else {
+      notes.push({ type: "warn", text: h.name + "の打数合計が画像（" + t + "）と合いません（読み取り " + sum() + "）。数字を確認してください" });
+    }
+  });
+
+  // パット
+  const putts = cells.map(c => (c.p != null && c.p >= 0 && c.p <= 9) ? c.p : null);
+  const pflag = putts.map((p, i) => (p == null ? "warn" : "ok"));
+  halves.forEach(h => {
+    const t = totals && totals[h.key] ? totals[h.key].p : null;
+    if (t == null) return;
+    const idxs = []; for (let i = h.from; i < h.to; i++) idxs.push(i);
+    if (idxs.some(i => putts[i] == null)) return;
+    checked++;
+    const sum = idxs.reduce((a, i) => a + putts[i], 0);
+    if (sum === t) { matched++; return; }
+    const delta = t - sum;
+    const order = idxs.slice().sort((a, b) => (cells[a].pconf || 0) - (cells[b].pconf || 0));
+    let fixed = false;
+    for (const i of order) {
+      const nv = putts[i] + delta;
+      if (nv >= 0 && nv <= 9 && Math.abs(delta) <= 2) { putts[i] = nv; pflag[i] = "corr"; fixed = true; break; }
+    }
+    if (fixed) { matched++; notes.push({ type: "info", text: h.name + "のパットを合計（" + t + "）に合わせて補正しました" }); }
+    else notes.push({ type: "warn", text: h.name + "のパット合計が画像（" + t + "）と合いません（読み取り " + sum + "）。数字を確認してください" });
+  });
+  cells.forEach((c, i) => { if (putts[i] != null && st[i].v != null && putts[i] > st[i].v) pflag[i] = "warn"; });
+
+  const holes = st.map((s, i) => ({ hole: i + 1, par: par[i] || null, strokes: s.v, putts: putts[i], fs: s.flag, fp: pflag[i], was: s.was }));
+  if (checked > 0 && matched === checked && !notes.some(x => x.type === "warn")) {
+    notes.unshift({ type: "ok", text: "前半・後半の打数とパットの合計が画像と一致しました" });
+  }
+  const warnCnt = holes.filter(h => h.fs === "warn" || h.fp === "warn").length;
+  return { holes, notes, warnCnt, trust };
+}
+
+/* ====== ブラウザ側：認識器・画像読込・選手選択 ====== */
+let svWorkers = {};
+async function svGetWorker(lang) {
+  if (!svWorkers[lang]) svWorkers[lang] = Tesseract.createWorker(lang);
+  return svWorkers[lang];
+}
+function svToCanvas(im) {
+  const c = document.createElement("canvas");
+  c.width = im.width; c.height = im.height;
+  c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(im.data.buffer || im.data), im.width, im.height), 0, 0);
+  return c;
+}
+const svRec = {
+  async digits(im, o) {
+    const w = await svGetWorker("eng");
+    await w.setParameters({ tessedit_char_whitelist: o.whitelist, tessedit_pageseg_mode: String(o.psm) });
+    const r = await w.recognize(svToCanvas(im));
+    return { text: r.data.text, conf: r.data.confidence };
+  },
+  async text(im, lang, psm) {
+    const w = await svGetWorker(lang === "jpn" ? "jpn" : "eng");
+    await w.setParameters({ tessedit_pageseg_mode: String(psm || 7) });
+    const r = await w.recognize(svToCanvas(im));
+    return r.data.text;
+  }
+};
+async function svLoadImage(file) {
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+  let scale = 1;
+  if (img.width < 1300) scale = 1300 / img.width;
+  if (img.width * scale > 2400) scale = 2400 / img.width;
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+  const ctx = c.getContext("2d");
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  URL.revokeObjectURL(url);
+  return c;
+}
+let svSession = null, svSrcCanvas = null;
+function svFuzzyCourse(name) {
+  if (!name) return "";
+  const list = state.courses || [];
+  const key = name.replace(/(カントリークラブ|カントリー倶楽部|ゴルフ倶楽部|ゴルフクラブ|倶楽部|クラブ|CC|GC)/g, "");
+  if (key.length >= 2) {
+    const hit = list.find(c => c.includes(key) || key.includes(c.replace(/(カントリークラブ|カントリー倶楽部|ゴルフ倶楽部|ゴルフクラブ|倶楽部|クラブ)/g, "")));
+    if (hit) return hit;
+  }
+  return name;
+}
+
+</script>
 
 <script>
 const DEFAULT_COURSES = [
@@ -1137,6 +1779,8 @@ let expandedHistoryId = new Set(); let histAutoOpened = false;
 let liveRoundExpandedInHistory = false;
 let ocrDraftHoles = null;
 let ocrDetectedRows = [];
+let ocrPreset = null;
+let ocrFlags = null;
 
 function isReviewMode() {
   return reviewDraft !== null || sharedViewRound !== null;
@@ -1179,7 +1823,17 @@ function loadState() {
   }
 }
 
+function sortHistory() {
+  if (!Array.isArray(state.history)) return;
+  state.history.sort((a, b) => {
+    const da = String(a.date || ""), db = String(b.date || "");
+    if (da !== db) return da < db ? 1 : -1;
+    return (Number(b.id) || 0) - (Number(a.id) || 0);
+  });
+}
+
 function saveState() {
+  sortHistory();
   try {
     const toSave = {
       courses: state.courses,
@@ -1765,6 +2419,7 @@ function getScopedRounds() {
     return [active];
   }
 
+  sortHistory();
   let pool = [...state.history];
   const curHasData = state.currentRound.holes.some(h => h.strokes !== null);
   if (curHasData && !reviewDraft && !sharedViewRound) {
@@ -2321,6 +2976,12 @@ function scoreBandColor(sc) {
   return (steps.find(([m]) => sc <= m + 1e-9) || [0, "#dc2626"])[1];
 }
 
+function trendLabel(d) {
+  d = String(d || "");
+  const yrs = new Set(state.history.map(r => String(r.date || "").slice(0, 4)));
+  return yrs.size > 1 ? d.slice(2, 7).replace("-", "/") + "/" + d.slice(8, 10) : d.slice(5);
+}
+
 function renderTrendChart() {
   const card = document.getElementById("trendCard");
   const svg = document.getElementById("trendSvg");
@@ -2329,6 +2990,7 @@ function renderTrendChart() {
   document.getElementById("trendMetricSelect").value = metric;
 
   const active = getActiveRound();
+  sortHistory();
   let pool = [...state.history].filter(r => r.holesPlayed === 18);
 
   const rounds = pool.reverse().slice(-12);
@@ -2384,7 +3046,7 @@ function renderTrendChart() {
       }
     }
 
-    return { val, label, date: (r.date || "").slice(5) };
+    return { val, label, date: trendLabel(r.date) };
   }).filter(d => d.val !== null);
 
   if (dataPoints.length < 2) {
@@ -2554,6 +3216,38 @@ async function handleOcrFiles(event) {
   editorBody.style.display = "none";
   cancelOnly.style.display = "block";
 
+  ocrPreset = null; ocrFlags = null;
+  document.getElementById("ocrPlayerBox").style.display = "none";
+  document.getElementById("ocrNotes").innerHTML = "";
+  document.getElementById("ocrRowAssignBox").style.display = "";
+
+  // まず「スコアカード表」として構造ごと読み取る（Golf Network+ などの画面向け）
+  try {
+    for (let idx = 0; idx < files.length; idx++) {
+      statusMsg.textContent = `画像 ${idx + 1} / ${files.length}：表の構造を解析中...`;
+      const cv = await svLoadImage(files[idx]);
+      const im = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height);
+      const sess = await svAnalyze({ width: im.width, height: im.height, data: im.data }, svRec, m => { statusMsg.textContent = m + "..."; });
+      if (sess && sess.par && sess.par.filter(x => x).length >= 12) {
+        svSession = sess; svSrcCanvas = cv;
+        ocrDraftHoles = makeBlankHoles(state.currentRound.course);
+        sess.par.forEach((p, i) => { if (p && ocrDraftHoles[i]) ocrDraftHoles[i].par = p; });
+        ocrDetectedRows = [];
+        ocrPreset = {
+          date: sess.header && sess.header.date,
+          course: sess.header && sess.header.course ? svFuzzyCourse(sess.header.course) : ""
+        };
+        showOcrPlayerPicker();
+        statusMsg.textContent = "読み取るプレーヤーを選んでください。";
+        cancelOnly.style.display = "none";
+        editorBody.style.display = "block";
+        renderOcrEditor();
+        return;
+      }
+    }
+  } catch (e) { console.warn("structured OCR failed", e); }
+
+  statusMsg.textContent = "表の構造を検出できなかったため、簡易読み取りに切り替えます...";
   const allRows = [];
   for (let idx = 0; idx < files.length; idx++) {
     statusMsg.textContent = `画像 ${idx + 1} / ${files.length} を解析中...`;
@@ -2581,6 +3275,59 @@ async function handleOcrFiles(event) {
   cancelOnly.style.display = "none";
   editorBody.style.display = "block";
   renderOcrEditor();
+}
+
+function showOcrPlayerPicker() {
+  const box = document.getElementById("ocrPlayerBox");
+  const sess = svSession;
+  box.style.display = "block";
+  box.innerHTML = '<div style="font-size:11px;font-weight:800;color:#475569;margin-bottom:6px;">あなたの行をタップ</div>';
+  const x1 = Math.max(40, sess.groups[0].x0 - 1);
+  sess.bands.forEach((b, i) => {
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "ocr-player"; btn.id = "ocrPlayerBtn" + i;
+    const w = x1, h = b.y1 - b.y0 + 1;
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    c.getContext("2d").drawImage(svSrcCanvas, 0, b.y0, w, h, 0, 0, w, h);
+    btn.appendChild(c);
+    const g = sess.totals[i] && sess.totals[i].gross;
+    const t = document.createElement("b");
+    t.textContent = g && g.s ? g.s : "";
+    btn.appendChild(t);
+    btn.onclick = () => readOcrPlayer(i);
+    box.appendChild(btn);
+  });
+}
+
+async function readOcrPlayer(bi) {
+  const statusMsg = document.getElementById("ocrStatusMsg");
+  const box = document.getElementById("ocrPlayerBox");
+  box.querySelectorAll("button").forEach(b => b.disabled = true);
+  statusMsg.textContent = "セルを読み取り中... (0/18)";
+  try {
+    const res = await svReadPlayer(svSession, svRec, bi, (n, tot) => { statusMsg.textContent = `セルを読み取り中... (${n}/${tot})`; });
+    res.holes.forEach((h, i) => {
+      if (!ocrDraftHoles[i]) return;
+      if (h.par) ocrDraftHoles[i].par = h.par;
+      ocrDraftHoles[i].strokes = h.strokes;
+      ocrDraftHoles[i].putts = h.putts;
+    });
+    ocrFlags = res.holes.map(h => ({ fs: h.fs, fp: h.fp }));
+    ocrNotesData = res.notes;
+    statusMsg.textContent = res.warnCnt ? `読み取り完了：黄色のマス ${res.warnCnt} か所を確認してください。` : "読み取り完了。内容を確認して保存できます。";
+  } catch (e) {
+    console.warn(e);
+    statusMsg.textContent = "読み取りに失敗しました。数字を直接入力してください。";
+  }
+  box.querySelectorAll("button").forEach(b => b.disabled = false);
+  renderOcrCellsOnly();
+  renderOcrNotes();
+}
+
+let ocrNotesData = [];
+function renderOcrNotes() {
+  document.getElementById("ocrNotes").innerHTML = (ocrNotesData || []).map(n => `<div class="ocr-note ${n.type}">${n.text}</div>`).join("");
 }
 
 function autoAssignDetectedRows() {
@@ -2634,7 +3381,9 @@ function renderOcrCellsOnly() {
     for (let i = startIdx; i < startIdx + 9; i++) {
       const h = ocrDraftHoles[i];
       const cell = document.createElement("div");
-      cell.className = "ocr-cell";
+      const f = ocrFlags && ocrFlags[i];
+      const cls = f ? ((f.fs === "warn" || f.fp === "warn") ? " w-warn" : ((f.fs === "corr" || f.fp === "corr") ? " w-corr" : "")) : "";
+      cell.className = "ocr-cell" + cls;
       cell.innerHTML = `
         <div class="h">${h.hole}H</div>
         <select onchange="ocrDraftHoles[${i}].par = Number(this.value)">
@@ -2642,7 +3391,7 @@ function renderOcrCellsOnly() {
           <option value="4" ${h.par === 4 ? 'selected' : ''}>P4</option>
           <option value="5" ${h.par === 5 ? 'selected' : ''}>P5</option>
         </select>
-        <input type="number" min="1" max="15" placeholder="打" value="${h.strokes ?? ''}" onchange="ocrDraftHoles[${i}].strokes = this.value ? Number(this.value) : null">
+        <input type="number" min="1" max="15" placeholder="打" value="${h.strokes ?? ''}" onchange="ocrDraftHoles[${i}].strokes = this.value ? Number(this.value) : null; this.parentNode.classList.remove('w-warn','w-corr')">
         <input type="number" min="0" max="8" placeholder="パ" value="${h.putts ?? ''}" onchange="ocrDraftHoles[${i}].putts = this.value ? Number(this.value) : null">
       `;
       wrap.appendChild(cell);
@@ -2653,8 +3402,14 @@ function renderOcrCellsOnly() {
 }
 
 function renderOcrEditor() {
-  document.getElementById("ocrCourseInput").value = state.currentRound.course;
-  document.getElementById("ocrDateInput").value = new Date().toISOString().slice(0, 10);
+  document.getElementById("ocrCourseInput").value = (ocrPreset && ocrPreset.course) || state.currentRound.course;
+  document.getElementById("ocrDateInput").value = (ocrPreset && ocrPreset.date) || new Date().toISOString().slice(0, 10);
+  if (ocrPreset) {
+    document.getElementById("ocrRowAssignBox").style.display = "none";
+    renderOcrNotes();
+    renderOcrCellsOnly();
+    return;
+  }
 
   const selBox = document.getElementById("ocrRowSelectors");
   if (!ocrDetectedRows.length) {
@@ -2716,6 +3471,7 @@ function applyOcrResult() {
 
 function closeOcrModal() {
   document.getElementById("ocrModal").classList.remove("open");
+  svSession = null; svSrcCanvas = null; ocrFlags = null; ocrPreset = null;
 }
 
 function saveRoundToHistory() {
@@ -2780,6 +3536,20 @@ function startNewRound() {
 /* ==========================================================================
    History Tab Inline Expandable Scorecard & Safe Return
    ========================================================================== */
+function updateHistoryField(id, field, val) {
+  const r = state.history.find(x => x.id === id);
+  if (!r) return;
+  val = String(val || "").trim();
+  if (!val) { renderHistory(); return; }
+  r[field] = val;
+  if (field === "course" && !state.courses.includes(val)) state.courses.push(val);
+  if (reviewDraft && reviewDraft.id === id) reviewDraft[field] = val;
+  expandedHistoryId.add(id);
+  saveState();
+  initCourseSelect();
+  renderAll();
+}
+
 function toggleHistoryExpand(id) {
   if (expandedHistoryId.has(id)) expandedHistoryId.delete(id); else expandedHistoryId.add(id);
   renderHistory();
@@ -2850,6 +3620,9 @@ function exitReviewMode() {
 }
 
 function renderHistory() {
+  sortHistory();
+  const dl = document.getElementById("courseDatalist");
+  if (dl) dl.innerHTML = (state.courses || []).map(c => `<option value="${String(c).replace(/"/g, "&quot;")}"></option>`).join("");
   document.getElementById("roundDateInput").value = state.currentRound.date || new Date().toISOString().slice(0, 10);
   document.getElementById("roundMemoInput").value = state.currentRound.memo || "";
 
@@ -2919,6 +3692,7 @@ function renderHistory() {
         </div>
         ${open ? "" : `<div class="hh-strip">${strip}</div>`}
         <div class="hist-expand-drawer">
+          ${open ? `<div class="hist-date-edit"><input type="date" value="${r.date || ""}" onchange="updateHistoryField(${r.id},'date',this.value)" aria-label="日付"><input type="text" list="courseDatalist" value="${String(r.course || "").replace(/"/g, "&quot;")}" onchange="updateHistoryField(${r.id},'course',this.value)" aria-label="コース"></div>` : ""}
           ${open ? `<div style="padding:2px 2px 0;">${hhHalf(hs, 0, "OUT")}${hhHalf(hs, 9, "IN")}</div>` : ""}
           <div class="hist-actions">
             <button class="mini-btn primary" onclick="openHistoryRound(${r.id}, 'analytics')">詳細分析</button>
