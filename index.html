@@ -1921,7 +1921,7 @@ function renderScorecardTable(holes) {
 /* ==========================================================================
    Priority 3: Par-by-Par & 1st-Putt Distance Companion Analysis
    - Zero redundant integer gridlines (+1, +2 removed)
-   - Clean numeric target score vertical lines: 80 (+0.44), 90 (+1.00), 100 (+1.56), 110 (+2.11), 120 (+2.67), 130 (+3.22)
+   - Clean numeric target score vertical lines: 90 (+1.00), 100 (+1.56), 110 (+2.11)
    - Mode toggle: '合計' vs '内訳 (ショット/パット)'
    ========================================================================== */
 function renderParOverParChart(m) {
@@ -1948,6 +1948,7 @@ function renderParOverParChart(m) {
   const pace90  = 18 / 18; // 1.00
   const pace100 = 28 / 18; // 1.56
   const pace110 = 38 / 18; // 2.11
+  const paceOf = s => (s - 72) / 18;   // 最終スコア → 1ホールあたりのプラス打数
 
   const maxDataVal = Math.max(...validItems.map(it => {
     if (mode === "split") {
@@ -1955,7 +1956,7 @@ function renderParOverParChart(m) {
     }
     return it.data.diff;
   }));
-  const maxAxis = Math.max(2.35, maxDataVal + 0.55);
+  const maxAxis = Math.max(paceOf(140) + 0.2, maxDataVal + 0.55);
 
   const w = 360, h = 162;
   const padL = 46, padR = 58, padT = 22, padB = 10;
@@ -1971,11 +1972,11 @@ function renderParOverParChart(m) {
   out += `<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#cbd5e1" stroke-width="1.2"/>`;
 
   // Final score vertical reference lines ONLY (no integer gridlines, no '切り' text)
-  const refLines = [
-    { val: pace90,  label: "90",  color: "#0f766e" },
-    { val: pace100, label: "100", color: "#0284c7" },
-    { val: pace110, label: "110", color: "#d97706" }
-  ];
+  const refLines = [80, 90, 100, 110, 120, 130, 140].map(sc => ({
+  val: paceOf(sc),
+  label: String(sc),
+  color: sc <= 90 ? "#0f766e" : (sc <= 100 ? "#0284c7" : (sc <= 110 ? "#d97706" : "#dc2626"))
+  }));
   refLines.forEach(ref => {
     const x = xScale(ref.val);
     out += `<line x1="${x.toFixed(1)}" y1="${padT - 2}" x2="${x.toFixed(1)}" y2="${padT + plotH}" stroke="${ref.color}" stroke-width="1.3" stroke-dasharray="3,2" opacity="0.78"/>`;
