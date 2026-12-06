@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Golf Score & Analytics v5.7</title>
+<meta name="apple-mobile-web-app-title" content="ゴルフスコア">
+<meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>Golf Score & Analytics v5.8</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root {
@@ -97,6 +102,7 @@
     align-items: center;
     line-height: 0;
   }
+  .cloud-pill.pending { background: #f59e0b; color: #ffffff; }
   .cloud-pill.connected {
     background: rgba(255,255,255,0.22);
     color: #ffffff;
@@ -650,7 +656,7 @@
 
 <header>
   <div class="header-top">
-    <span class="ver-badge">v5.7</span>
+    <span class="ver-badge">v5.8</span>
     <div class="top-tabs">
       <button class="top-tab-btn active" id="tabBtnInput" onclick="switchTab('input')">入力</button>
       <button class="top-tab-btn" id="tabBtnAnalytics" onclick="switchTab('analytics')">分析</button>
@@ -2163,6 +2169,7 @@ function sortHistory() {
 
 function saveState() {
   sortHistory();
+  try { if (localStorage.getItem("golf_cloud_user")) localStorage.setItem("golf_dirty", "1"); } catch (e) {}
   try {
     const toSave = {
       courses: state.courses,
@@ -2173,6 +2180,7 @@ function saveState() {
       analyticsScopePeriod: state.analyticsScopePeriod,
       trendMetric: state.trendMetric,
       trendRange: state.trendRange,
+      deletedIds: state.deletedIds || [],
       currentRound: state.currentRound,
       curHoleIdx: state.curHoleIdx,
       history: state.history
@@ -4001,6 +4009,7 @@ function saveEditedHistory() {
 function deleteHistoryRound(id) {
   if (!confirm("削除しますか？")) return;
   state.history = state.history.filter(r => r.id !== id);
+  state.deletedIds = (state.deletedIds || []).concat(id);
   if (reviewDraft && reviewDraft.id === id) reviewDraft = null;
   expandedHistoryId.delete(id);
   saveState();
@@ -4305,63 +4314,134 @@ checkIncomingShareParam();
     detailEl.style.color = isErr ? "#dc2626" : "#374151";
   }
 
+  /* ---- オフライン対応：端末に保存 → 電波が戻ったらクラウドへ（端末の未送信分は消さずに合流） ---- */
+  const DIRTY = "golf_dirty";
+  const isDirty = () => { try { return localStorage.getItem(DIRTY) === "1"; } catch (e) { return false; } };
+  const setDirty = v => { try { v ? localStorage.setItem(DIRTY, "1") : localStorage.removeItem(DIRTY); } catch (e) {} };
+  const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
+  const ICON = {
+    base: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>',
+    ok: '<path d="M9 14.5l2.2 2.2 4.3-4.4"/></svg>',
+    wait: '<path d="M12 17v-6M9.5 13.5L12 11l2.5 2.5"/></svg>',
+    off: '<path d="M3 3l18 18"/></svg>'
+  };
+  let lastErr = "";
+  function updatePill() {
+    const pill = document.getElementById("cloudPillBtn");
+    if (!pill) return;
+    const displayId = currentUser ? (currentUser.email || "").replace("@golf-score-analysis.local", "") : "";
+    if (!currentUser) {
+      pill.classList.remove("connected", "pending");
+      pill.innerHTML = ICON.base + ICON.off;
+      pill.title = "未接続（タップでログイン）";
+      pill.setAttribute("aria-label", "未接続");
+    } else if (isDirty() || !navigator.onLine) {
+      pill.classList.add("connected", "pending");
+      pill.innerHTML = ICON.base + ICON.wait;
+      pill.title = `${displayId}：未同期（電波が戻ると自動で保存します）`;
+      pill.setAttribute("aria-label", "未同期");
+    } else {
+      pill.classList.remove("pending"); pill.classList.add("connected");
+      pill.innerHTML = ICON.base + ICON.ok;
+      pill.title = `${displayId}（接続済み）`;
+      pill.setAttribute("aria-label", "接続済み");
+    }
+  }
+
+  function packState() {
+    return {
+      courses: state.courses,
+      fanHeatmapMode: state.fanHeatmapMode,
+      puttGreenMode: state.puttGreenMode,
+      parAnalysisMode: state.parAnalysisMode,
+      analyticsScopeTarget: state.analyticsScopeTarget,
+      analyticsScopePeriod: state.analyticsScopePeriod,
+      trendMetric: state.trendMetric,
+      trendRange: state.trendRange || "n12",
+      deletedIds: state.deletedIds || [],
+      currentRound: state.currentRound,
+      curHoleIdx: state.curHoleIdx,
+      history: state.history,
+      updatedAt: new Date().toISOString()
+    };
+  }
+
   window.syncToCloud = async function() {
     if (!currentUser) return;
-    try {
-      const ref = doc(db, "users", currentUser.uid);
-      await setDoc(ref, {
-        courses: state.courses,
-        fanHeatmapMode: state.fanHeatmapMode,
-        puttGreenMode: state.puttGreenMode,
-        parAnalysisMode: state.parAnalysisMode,
-        analyticsScopeTarget: state.analyticsScopeTarget,
-        analyticsScopePeriod: state.analyticsScopePeriod,
-        trendMetric: state.trendMetric,
-        currentRound: state.currentRound,
-        curHoleIdx: state.curHoleIdx,
-        history: state.history,
-        updatedAt: new Date().toISOString()
-      });
-      const displayId = (currentUser.email || "").replace("@golf-score-analysis.local", "");
-      updateSyncStatusUI(`同期済（${new Date().toLocaleTimeString()}）: ${displayId}`);
-    } catch (e) {
-      updateSyncStatusUI(`保存エラー: ${e.message}`, true);
-    }
-  };
-
-  window.manualPullCloud = async function() {
-    if (!currentUser) {
-      openAuthModal();
+    if (!navigator.onLine) {
+      updateSyncStatusUI("オフライン：端末に保存済み。電波が戻ったら自動で同期します");
+      updatePill();
       return;
     }
     try {
       const ref = doc(db, "users", currentUser.uid);
-      const snap = await getDoc(ref);
-      if (snap.exists()) {
-        const cloudData = snap.data();
-        if (Array.isArray(cloudData.courses)) state.courses = cloudData.courses;
-        if (cloudData.fanHeatmapMode) state.fanHeatmapMode = cloudData.fanHeatmapMode;
-        if (cloudData.puttGreenMode) state.puttGreenMode = cloudData.puttGreenMode;
-        if (cloudData.parAnalysisMode) state.parAnalysisMode = cloudData.parAnalysisMode;
-        if (cloudData.analyticsScopeTarget) state.analyticsScopeTarget = cloudData.analyticsScopeTarget;
-        if (cloudData.analyticsScopePeriod) state.analyticsScopePeriod = cloudData.analyticsScopePeriod;
-        if (cloudData.trendMetric) state.trendMetric = cloudData.trendMetric;
-        if (cloudData.currentRound) state.currentRound = cloudData.currentRound;
-        if (typeof cloudData.curHoleIdx === "number") state.curHoleIdx = cloudData.curHoleIdx;
-        if (Array.isArray(cloudData.history)) state.history = cloudData.history;
-        if (origSaveState) origSaveState();
-        initCourseSelect();
-        renderAll();
-        updateSyncStatusUI(`最新取得済（${state.history.length}件）`);
-        alert(`再取得完了（${state.history.length}件）`);
-      } else {
-        await window.syncToCloud();
-        alert("初回同期完了");
-      }
+      await withTimeout(setDoc(ref, packState()), 10000);
+      setDirty(false);
+      const displayId = (currentUser.email || "").replace("@golf-score-analysis.local", "");
+      updateSyncStatusUI(`同期済（${new Date().toLocaleTimeString()}）: ${displayId}`);
     } catch (e) {
-      updateSyncStatusUI(`読込エラー: ${e.message}`, true);
-      alert("読込エラー: " + e.message);
+      updateSyncStatusUI(e.message === "timeout" ? "電波待ち：端末に保存済み。つながり次第、自動で同期します" : `保存エラー: ${e.message}`, e.message !== "timeout");
     }
+    updatePill();
+  };
+
+  function applyCloudData(c, merge) {
+    const tomb = new Set([...(state.deletedIds || []), ...((c && c.deletedIds) || [])]);
+    state.deletedIds = Array.from(tomb);
+    if (merge) {
+      // 端末にだけある変更（未送信）を残して、クラウド側と合流する
+      const map = new Map();
+      (c.history || []).forEach(r => map.set(r.id, r));
+      (state.history || []).forEach(r => map.set(r.id, r));
+      state.history = Array.from(map.values()).filter(r => !tomb.has(r.id));
+      if (Array.isArray(c.courses)) state.courses = Array.from(new Set([...(c.courses || []), ...(state.courses || [])]));
+    } else {
+      if (Array.isArray(c.courses) && c.courses.length) state.courses = c.courses;
+      if (c.fanHeatmapMode) state.fanHeatmapMode = c.fanHeatmapMode;
+      if (c.puttGreenMode) state.puttGreenMode = c.puttGreenMode;
+      if (c.parAnalysisMode) state.parAnalysisMode = c.parAnalysisMode;
+      if (c.analyticsScopeTarget) state.analyticsScopeTarget = c.analyticsScopeTarget;
+      if (c.analyticsScopePeriod) state.analyticsScopePeriod = c.analyticsScopePeriod;
+      if (c.trendMetric) state.trendMetric = c.trendMetric;
+      if (c.trendRange) state.trendRange = c.trendRange;
+      if (c.currentRound) state.currentRound = c.currentRound;
+      if (typeof c.curHoleIdx === "number") state.curHoleIdx = c.curHoleIdx;
+      if (Array.isArray(c.history)) state.history = c.history.filter(r => !tomb.has(r.id));
+    }
+    if (origSaveState) origSaveState();
+    initCourseSelect();
+    renderAll();
+  }
+
+  let reconciling = false;
+  // クラウドと突き合わせる。端末に未送信の変更があれば合流してから送信する
+  async function reconcile() {
+    if (!currentUser || reconciling) return { ok: false };
+    reconciling = true;
+    try {
+      const ref = doc(db, "users", currentUser.uid);
+      const snap = await withTimeout(getDoc(ref), 10000);
+      const dirty = isDirty();
+      if (snap.exists()) applyCloudData(snap.data(), dirty);
+      setDirty(dirty);                       // 取得処理で立ったフラグを、元の状態に戻す
+      if (!snap.exists() || dirty) await window.syncToCloud();
+      const displayId = (currentUser.email || "").replace("@golf-score-analysis.local", "");
+      if (!isDirty()) updateSyncStatusUI(`接続済（${displayId} / ${state.history.length}件）`);
+      return { ok: true, merged: dirty };
+    } catch (e) {
+      updateSyncStatusUI(!navigator.onLine || e.message === "timeout" || /offline/i.test(e.message) ? "オフライン：端末のデータで動作中。電波が戻ると自動で同期します" : `接続エラー: ${e.message}`, false);
+      return { ok: false, error: e };
+    } finally {
+      reconciling = false;
+      updatePill();
+    }
+  }
+
+  window.manualPullCloud = async function() {
+    if (!currentUser) { openAuthModal(); return; }
+    const r = await reconcile();
+    if (r.ok) alert(r.merged ? `端末の未送信分とクラウドを合流しました（${state.history.length}件）` : `再取得完了（${state.history.length}件）`);
+    else alert("いまは接続できません。電波が戻ると自動で同期します。");
   };
 
   const origSaveState = window.saveState;
@@ -4370,50 +4450,37 @@ checkIncomingShareParam();
     window.syncToCloud();
   };
 
+  // 電波が戻った／アプリを開き直した／一定時間ごと：未送信があれば自動で同期
+  window.addEventListener("online", () => { updatePill(); if (currentUser) reconcile(); });
+  window.addEventListener("offline", () => { updatePill(); updateSyncStatusUI("オフライン：端末に保存します。電波が戻ったら自動で同期します"); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && currentUser && isDirty() && navigator.onLine) reconcile(); });
+  setInterval(() => { if (currentUser && isDirty() && navigator.onLine) reconcile(); }, 60000);
+
   onAuthStateChanged(auth, async (user) => {
     currentUser = user;
-    const pillBtn = document.getElementById("cloudPillBtn");
-
+    try { user ? localStorage.setItem("golf_cloud_user", "1") : localStorage.removeItem("golf_cloud_user"); } catch (e) {}
+    updatePill();
     if (user) {
-      const displayId = (user.email || "").replace("@golf-score-analysis.local", "");
-      pillBtn.classList.add("connected");
-      pillBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/><path d="M9 14.5l2.2 2.2 4.3-4.4"/></svg>`;
-      pillBtn.title = `${displayId}（接続済み）`;
-      pillBtn.setAttribute("aria-label", "接続済み");
-
-      try {
-        const ref = doc(db, "users", user.uid);
-        const snap = await getDoc(ref);
-        if (snap.exists()) {
-          const cloudData = snap.data();
-          if (Array.isArray(cloudData.courses) && cloudData.courses.length) state.courses = cloudData.courses;
-          if (cloudData.fanHeatmapMode) state.fanHeatmapMode = cloudData.fanHeatmapMode;
-          if (cloudData.puttGreenMode) state.puttGreenMode = cloudData.puttGreenMode;
-          if (cloudData.parAnalysisMode) state.parAnalysisMode = cloudData.parAnalysisMode;
-          if (cloudData.analyticsScopeTarget) state.analyticsScopeTarget = cloudData.analyticsScopeTarget;
-          if (cloudData.analyticsScopePeriod) state.analyticsScopePeriod = cloudData.analyticsScopePeriod;
-          if (cloudData.trendMetric) state.trendMetric = cloudData.trendMetric;
-          if (cloudData.currentRound) state.currentRound = cloudData.currentRound;
-          if (typeof cloudData.curHoleIdx === "number") state.curHoleIdx = cloudData.curHoleIdx;
-          if (Array.isArray(cloudData.history)) state.history = cloudData.history;
-          if (origSaveState) origSaveState();
-          initCourseSelect();
-          renderAll();
-          updateSyncStatusUI(`接続済（${displayId} / ${state.history.length}件）`);
-        } else {
-          await window.syncToCloud();
-        }
-      } catch (e) {
-        updateSyncStatusUI(`接続エラー: ${e.message}`, true);
-      }
+      await reconcile();
     } else {
-      pillBtn.classList.remove("connected");
-      pillBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/><path d="M3 3l18 18"/></svg>`;
-      pillBtn.title = "未接続（タップでログイン）";
-      pillBtn.setAttribute("aria-label", "未接続");
       updateSyncStatusUI("未ログイン（プレビュー用デモデータ読込済）");
     }
   });
+</script>
+<script>
+/* オフライン起動のための Service Worker（https で配信されているときだけ有効） */
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).then(() => {
+      // 初回だけ、いま読み込んだ外部ファイル（Firebase等）を端末に保存して、オフラインでも開けるようにする
+      try {
+        if (localStorage.getItem("golf_sw_warm") === "1") return;
+        const urls = performance.getEntriesByType("resource").map(r => r.name).filter(u => /gstatic\.com|jsdelivr\.net/.test(u));
+        Promise.all(urls.map(u => fetch(u).catch(() => null))).then(() => { try { localStorage.setItem("golf_sw_warm", "1"); } catch (e) {} });
+      } catch (e) {}
+    }).catch(() => {});
+  });
+}
 </script>
 </body>
 </html>
