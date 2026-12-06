@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Golf Score & Analytics v4.7</title>
+<title>Golf Score & Analytics v4.8</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root {
@@ -609,16 +609,15 @@
     margin-left: 4px;
   }
 
-  .hh-leg{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px;color:#475569;padding:2px 2px 8px}
-  .hh-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
   .hh-strip{display:flex;gap:2px;padding:0 14px 12px}.hh-strip i{flex:1;height:10px;border-radius:2px;background:#e2e8f0}
-  .hh-strip .hh-u{background:#7fc79d}.hh-strip .hh-b1{background:#f1c24f}.hh-strip .hh-b2{background:#ee8f84}.hh-strip .hh-b3{background:#c9483a}
+  .hh-strip .hh-u{background:#0284c7}.hh-strip .hh-p{background:#0f766e}.hh-strip .hh-b1{background:#65a30d}
+  .hh-strip .hh-b2{background:#d97706}.hh-strip .hh-b3{background:#ea580c}.hh-strip .hh-b4{background:#dc2626}
+  .hh-c.hh-u{background:#cfe6f7;color:#075985}.hh-c.hh-p{background:#cdeae6;color:#0b4f49}.hh-c.hh-b1{background:#e1f0c6;color:#3f6212}
+  .hh-c.hh-b2{background:#fde3b3;color:#7c4a03}.hh-c.hh-b3{background:#fbcaa6;color:#7a2e0a}.hh-c.hh-b4{background:#f6b5b0;color:#7f1d1d}
   .hh-grid{display:grid;grid-template-columns:repeat(9,1fr);gap:3px;padding:0 2px}
   .hh-no{font-size:10px;color:#64748b;text-align:center}
   .hh-c{position:relative;height:40px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:17px;background:#e2e8f0;color:#475569}
   .hh-c sub{position:absolute;right:3px;bottom:2px;font-size:10px;font-weight:800;line-height:1;opacity:.9}
-  .hh-leg .hh-u,.hh-c.hh-u{background:#cfe9d9;color:#0b3d28}.hh-leg .hh-b1,.hh-c.hh-b1{background:#fde7b0;color:#5a3b00}
-  .hh-leg .hh-b2,.hh-c.hh-b2{background:#f8c0b8;color:#6b1a10}.hh-leg .hh-b3,.hh-c.hh-b3{background:#e58a7e;color:#3d0b05}
   .hh-tot{display:flex;align-items:baseline;gap:12px;margin:6px 4px 12px}.hh-tot b{font-size:13px;width:34px}
   .hh-tot strong{font-size:26px;line-height:1}.hh-tot span{font-size:17px;font-weight:800}.hh-tot u{text-decoration:none;font-size:14px;margin-left:auto}
 </style>
@@ -855,7 +854,7 @@
 
     <div class="card">
       <div class="card-title"><span>1stパット</span><div class="mode-pills"><button class="mode-pill-btn" id="puttModeDiffBtn" onclick="setPuttMode('diff')">打数</button><button class="mode-pill-btn" id="puttModeCountBtn" onclick="setPuttMode('count')">回数</button></div></div>
-      <div class="chart-wrap"><svg id="puttGreenSvg" viewBox="0 0 360 150" style="width:100%;height:auto"></svg></div>
+      <div class="chart-wrap"><svg id="puttGreenSvg" viewBox="0 0 360 126" style="width:100%;height:auto"></svg></div>
     </div>
 
     <!-- Priority 4 (Auxiliary): Tee Shot Breakdown & Heatmap -->
@@ -866,7 +865,6 @@
       <div class="fan-wrap" style="margin-bottom:0;">
         <svg id="fanHeatmapSvg" class="fan-svg" viewBox="0 0 360 202"></svg>
       </div>
-      <div id="fanLegend" style="font-size:11px;color:#475569;margin-top:6px;line-height:1.5;"></div>
     </div>
 
       </section>
@@ -1552,7 +1550,7 @@ function renderPuttGreenSummary(holes) {
     <line x1="34" y1="${cy + 9}" x2="34" y2="${cy - 14}" stroke="#0f766e" stroke-width="2.2" stroke-linecap="round"/>
     <polygon points="34,${cy - 14} 47,${cy - 9} 34,${cy - 4}" fill="#0f766e"/>
     ${z("near", 90, "-2m")}${z("mid", 196, "2-8m")}${z("far", 300, "8m-")}
-    <text x="180" y="144" font-size="11" fill="#475569" text-anchor="middle">${mode === "count" ? "色の濃さ＝回数（多いほど濃い）" : "数字は目標（1・2・3パット）との差　緑＝達成 / 赤＝超過"}</text>`;
+    `;
   document.getElementById("puttModeDiffBtn").classList.toggle("active", mode !== "count");
   document.getElementById("puttModeCountBtn").classList.toggle("active", mode === "count");
 }
@@ -1628,8 +1626,6 @@ function renderFanHeatmap(holes) {
   svg.innerHTML = out;
   document.getElementById("fanModeCountBtn").classList.toggle("active", !isAvgMode);
   document.getElementById("fanModeDiffBtn").classList.toggle("active", isAvgMode);
-  const lg = document.getElementById("fanLegend");
-  if (lg) lg.textContent = isAvgMode ? "色＝平均プラス打数（赤いほど多く叩いている）" : "色の濃さ＝回数（多いほど濃い）";
 }
 
 function renderHoleGrid() {
@@ -1946,7 +1942,7 @@ function renderParOverParChart(m) {
 
   const paceOf = s => (s - 72) / 18;   // 最終スコア → 1ホールあたりのプラス打数
   // 色の区切り: [スコア上限, 色]。どれにも当たらなければ赤
-  const paceSteps = [[90, "#0f766e"], [100, "#0284c7"], [120, "#d97706"], [140, "#ea580c"]];
+  const paceSteps = [[63, "#0284c7"], [81, "#0f766e"], [99, "#65a30d"], [117, "#d97706"], [135, "#ea580c"]];
   const colorOfScore = sc => (paceSteps.find(([max]) => sc <= max + 1e-9) || [0, "#dc2626"])[1];
 
   const maxDataVal = Math.max(...validItems.map(it => {
@@ -2868,8 +2864,7 @@ function renderHistory() {
 
   if (!histAutoOpened && state.history.length) { expandedHistoryId.add(state.history[0].id); histAutoOpened = true; }
   const container = document.getElementById("historyList");
-  const legend = list.length ? `<div class="hh-leg"><span><i class="hh-u"></i>パー以下</span><span><i class="hh-b1"></i>ボギー</span><span><i class="hh-b2"></i>ダボ</span><span><i class="hh-b3"></i>トリ以上</span><span>小数字=パット</span></div>` : "";
-  container.innerHTML = legend + list.map(r => {
+  container.innerHTML = list.map(r => {
     const open = expandedHistoryId.has(r.id);
     const hs = Array.isArray(r.holes) ? r.holes : [];
     const played = hs.filter(h => h.strokes !== null);
@@ -2907,7 +2902,7 @@ function renderHistory() {
 function hhCls(h) {
   if (h.strokes === null) return "hh-n";
   const d = h.strokes - h.par;
-  return d <= 0 ? "hh-u" : "hh-b" + Math.min(d, 3);
+  return d < 0 ? "hh-u" : (d === 0 ? "hh-p" : "hh-b" + Math.min(d, 4));
 }
 
 function hhHalf(holes, off, name) {
