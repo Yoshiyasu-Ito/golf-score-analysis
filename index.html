@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Golf Score & Analytics v5.0</title>
+<title>Golf Score & Analytics v5.2</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root {
@@ -55,9 +55,11 @@
     font-size: 10px;
     font-weight: 800;
     white-space: nowrap;
+    flex-shrink: 0;
   }
   .top-tabs {
     flex: 1;
+    min-width: 0;
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     background: rgba(0,0,0,0.22);
@@ -81,7 +83,7 @@
     box-shadow: 0 1px 3px rgba(0,0,0,0.15);
   }
   .cloud-pill {
-    padding: 6px 8px;
+    padding: 6px 7px;
     border-radius: 7px;
     border: none;
     font-size: 11px;
@@ -90,6 +92,10 @@
     background: #fef3c7;
     color: #92400e;
     white-space: nowrap;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    line-height: 0;
   }
   .cloud-pill.connected {
     background: rgba(255,255,255,0.22);
@@ -109,7 +115,8 @@
   .sum-item .lbl { font-size: 10px; opacity: 0.85; }
   .sum-item .val { font-size: 15px; font-weight: 800; letter-spacing: -0.3px; }
   .sum-item .sub { font-size: 10px; opacity: 0.9; }
-  .sum-item .val .over { font-size: 11px; font-weight: 800; margin-left: 5px; opacity: 0.95; letter-spacing: 0; }
+  .sum-item .val .score-wrap { position: relative; display: inline-block; }
+  .sum-item .val .over { position: absolute; left: 100%; bottom: 1px; margin-left: 4px; font-size: 11px; font-weight: 800; opacity: 0.95; letter-spacing: 0; white-space: nowrap; }
 
   .review-bar {
     display: none;
@@ -632,18 +639,18 @@
 
 <header>
   <div class="header-top">
-    <span class="ver-badge">v5.0</span>
+    <span class="ver-badge">v5.2</span>
     <div class="top-tabs">
       <button class="top-tab-btn active" id="tabBtnInput" onclick="switchTab('input')">入力</button>
       <button class="top-tab-btn" id="tabBtnAnalytics" onclick="switchTab('analytics')">分析</button>
       <button class="top-tab-btn" id="tabBtnHistory" onclick="switchTab('history')">履歴</button>
     </div>
-    <button id="cloudPillBtn" class="cloud-pill" onclick="handleCloudPillClick()">未接続</button>
+    <button id="cloudPillBtn" class="cloud-pill" onclick="handleCloudPillClick()" title="未接続（タップでログイン）" aria-label="未接続"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/><path d="M3 3l18 18"/></svg></button>
   </div>
   <div class="summary-strip">
     <div class="sum-item">
       <div class="lbl">スコア</div>
-      <div class="val"><span id="hdrScore">-</span><span class="over" id="hdrOver"></span></div>
+      <div class="val"><span class="score-wrap"><span id="hdrScore">-</span><span class="over" id="hdrOver"></span></span></div>
       <div class="sub" id="hdrHoles">0 / 18H</div>
     </div>
     <div class="sum-item">
@@ -820,17 +827,6 @@
       </div>
     </div>
 
-    <!-- Priority 5: Multi-Round Trend Card -->
-    <div class="card" id="trendCard">
-      <div class="card-title">
-        <span id="trendTitleText">上達の推移（スコア）</span>
-        <select id="trendMetricSelect" onchange="changeTrendMetric(this.value)" style="font-size:11px;font-weight:800;padding:4px 6px;border-radius:6px;border:1px solid var(--border);background:#f8fafc;">
-          <option value="score">トータルスコア</option><option value="putt">平均パット数</option><option value="fw_rate">FW・ラフ率</option>
-        </select>
-      </div>
-      <svg id="trendSvg" class="trend-svg" viewBox="0 0 360 170"></svg>
-    </div>
-
     <!-- Priority 3: Par-by-Par & 1st-Putt Distance Companion Analysis (Total vs Breakdown Toggle) -->
     <div class="card">
       <div class="card-title">
@@ -892,6 +888,17 @@
         <button class="action-btn btn-undo" onclick="startNewRound()">新規リセット</button>
       </div>
       <div id="liveRoundQuickBox" style="margin-top:10px;padding-top:10px;border-top:1px solid #e5e7eb;display:none;"></div>
+    </div>
+
+    <!-- Trend (moved to history tab) -->
+    <div class="card" id="trendCard">
+      <div class="card-title">
+        <span id="trendTitleText">上達の推移（スコア）</span>
+        <select id="trendMetricSelect" onchange="changeTrendMetric(this.value)" style="font-size:11px;font-weight:800;padding:4px 6px;border-radius:6px;border:1px solid var(--border);background:#f8fafc;">
+          <option value="score">トータルスコア</option><option value="putt">平均パット数</option><option value="fw_rate">FW・ラフ率</option>
+        </select>
+      </div>
+      <svg id="trendSvg" class="trend-svg" viewBox="0 0 360 170"></svg>
     </div>
 
     <div class="card">
@@ -1953,8 +1960,7 @@ function renderParOverParChart(m) {
 
   const paceOf = s => (s - 72) / 18;   // 最終スコア → 1ホールあたりのプラス打数
   // 色の区切り: [スコア上限, 色]。どれにも当たらなければ赤
-  const paceSteps = [[63, "#0284c7"], [81, "#0f766e"], [99, "#65a30d"], [117, "#d97706"], [135, "#ea580c"]];
-  const colorOfScore = sc => (paceSteps.find(([max]) => sc <= max + 1e-9) || [0, "#dc2626"])[1];
+  const colorOfScore = scoreBandColor;
 
   const maxDataVal = Math.max(...validItems.map(it => {
     if (mode === "split") {
@@ -2310,6 +2316,11 @@ function renderDistChart(bins, totalPlayed) {
   svg.innerHTML = out;
 }
 
+function scoreBandColor(sc) {
+  const steps = [[63, "#0284c7"], [81, "#0f766e"], [99, "#65a30d"], [117, "#d97706"], [135, "#ea580c"]];
+  return (steps.find(([m]) => sc <= m + 1e-9) || [0, "#dc2626"])[1];
+}
+
 function renderTrendChart() {
   const card = document.getElementById("trendCard");
   const svg = document.getElementById("trendSvg");
@@ -2319,12 +2330,6 @@ function renderTrendChart() {
 
   const active = getActiveRound();
   let pool = [...state.history].filter(r => r.holesPlayed === 18);
-  if (state.analyticsScopeTarget === "course") {
-    pool = pool.filter(r => r.course === (state.analyticsScopeCourse || active.course));
-  }
-  if (state.analyticsScopeTarget !== "round") {
-    pool = filterRoundsByPeriod(pool, state.analyticsScopePeriod);
-  }
 
   const rounds = pool.reverse().slice(-12);
   if (rounds.length < 2) {
@@ -2391,8 +2396,12 @@ function renderTrendChart() {
   const rawMin = Math.min(...vals);
   const rawMax = Math.max(...vals);
   const pad = metric === "putt" ? 0.2 : ((metric === "tee_miss" || metric === "fw_rate") ? 8 : 2);
-  const minS = Math.max(0, rawMin - pad);
-  const maxS = rawMax + pad;
+  let minS = Math.max(0, rawMin - pad);
+  let maxS = rawMax + pad;
+  if (metric === "score") {
+    minS = Math.floor((rawMin - 2) / 10) * 10;
+    maxS = Math.ceil((rawMax + 2) / 10) * 10;
+  }
   const span = Math.max(0.4, maxS - minS);
 
   const w = 360, h = 170;
@@ -2407,12 +2416,22 @@ function renderTrendChart() {
   });
 
   let out = "";
-  [minS, (minS + maxS) / 2, maxS].forEach(v => {
+  const ticks = metric === "score"
+    ? Array.from({ length: Math.round((maxS - minS) / 10) + 1 }, (_, i) => minS + i * 10)
+    : [minS, (minS + maxS) / 2, maxS];
+  ticks.forEach(v => {
     const y = padT + plotH - ((v - minS) / span) * plotH;
-    const axisTxt = metric === "putt" ? v.toFixed(1) : `${Math.round(v)}`;
-    out += `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#e5e7eb" stroke-width="1"/>`;
-    out += `<text x="${padL - 5}" y="${y + 4}" font-size="10" fill="#9ca3af" text-anchor="end">${axisTxt}</text>`;
+    if (metric === "score") {
+      const c = scoreBandColor(v);
+      out += `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="${c}" stroke-width="1.3" stroke-dasharray="3,2" opacity="0.7"/>`;
+      out += `<text x="${padL - 5}" y="${y + 4}" font-size="10" font-weight="900" fill="${c}" text-anchor="end">${v}</text>`;
+    } else {
+      const axisTxt = metric === "putt" ? v.toFixed(1) : `${Math.round(v)}`;
+      out += `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#e5e7eb" stroke-width="1"/>`;
+      out += `<text x="${padL - 5}" y="${y + 4}" font-size="10" fill="#9ca3af" text-anchor="end">${axisTxt}</text>`;
+    }
   });
+
 
   const poly = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
   out += `<polyline fill="none" stroke="#0f766e" stroke-width="2.5" points="${poly}"/>`;
@@ -2874,6 +2893,7 @@ function renderHistory() {
     sumEl.textContent = "履歴なし";
   }
 
+  renderTrendChart();
   if (!histAutoOpened && state.history.length) { expandedHistoryId.add(state.history[0].id); histAutoOpened = true; }
   const container = document.getElementById("historyList");
   container.innerHTML = list.map(r => {
@@ -3062,7 +3082,8 @@ checkIncomingShareParam();
 
   window.handleCloudPillClick = function() {
     if (currentUser) {
-      if (confirm("ログアウトしますか？")) {
+      const myId = (currentUser.email || "").replace("@golf-score-analysis.local", "");
+      if (confirm(`${myId} でログイン中（クラウドに同期されています）\nログアウトしますか？`)) {
         window.cloudLogout();
       }
     } else {
@@ -3181,7 +3202,9 @@ checkIncomingShareParam();
     if (user) {
       const displayId = (user.email || "").replace("@golf-score-analysis.local", "");
       pillBtn.classList.add("connected");
-      pillBtn.textContent = `${displayId}`;
+      pillBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/><path d="M9 14.5l2.2 2.2 4.3-4.4"/></svg>`;
+      pillBtn.title = `${displayId}（接続済み）`;
+      pillBtn.setAttribute("aria-label", "接続済み");
 
       try {
         const ref = doc(db, "users", user.uid);
@@ -3210,7 +3233,9 @@ checkIncomingShareParam();
       }
     } else {
       pillBtn.classList.remove("connected");
-      pillBtn.textContent = "未接続";
+      pillBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/><path d="M3 3l18 18"/></svg>`;
+      pillBtn.title = "未接続（タップでログイン）";
+      pillBtn.setAttribute("aria-label", "未接続");
       updateSyncStatusUI("未ログイン（プレビュー用デモデータ読込済）");
     }
   });
