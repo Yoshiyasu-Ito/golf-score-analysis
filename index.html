@@ -1560,7 +1560,7 @@ function renderPuttGreenSummary(holes) {
 function renderFanHeatmap(holes) {
   const isAvgMode = state.fanHeatmapMode === "avg_diff";
   document.getElementById("fanHeatmapTitle").textContent =
-    (isAvgMode ? "ティーショット別スコア（平均プラス打数）" : "ティーショットの分布（回数）");
+    (isAvgMode ? "ティーショット別スコア" : "ティーショット分布");
 
   const svg = document.getElementById("fanHeatmapSvg");
   const cx = 180, cy = 192;
@@ -1922,7 +1922,7 @@ function renderScorecardTable(holes) {
 /* ==========================================================================
    Priority 3: Par-by-Par & 1st-Putt Distance Companion Analysis
    - Zero redundant integer gridlines (+1, +2 removed)
-   - Clean numeric target score vertical lines: 90 (+1.00), 100 (+1.56), 110 (+2.11)
+   - Clean numeric target score vertical lines: 80 (+0.44), 90 (+1.00), 100 (+1.56), 110 (+2.11), 120 (+2.67), 130 (+3.22)
    - Mode toggle: '合計' vs '内訳 (ショット/パット)'
    ========================================================================== */
 function renderParOverParChart(m) {
