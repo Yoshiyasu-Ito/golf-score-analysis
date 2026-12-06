@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Golf Score & Analytics v5.2</title>
+<title>Golf Score & Analytics v5.6</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root {
@@ -650,7 +650,7 @@
 
 <header>
   <div class="header-top">
-    <span class="ver-badge">v5.2</span>
+    <span class="ver-badge">v5.6</span>
     <div class="top-tabs">
       <button class="top-tab-btn active" id="tabBtnInput" onclick="switchTab('input')">入力</button>
       <button class="top-tab-btn" id="tabBtnAnalytics" onclick="switchTab('analytics')">分析</button>
@@ -1181,7 +1181,12 @@ function svSplitGlyphs(reg, refH, opts) {
   const mask = new Uint8Array(reg.w * reg.h);
   for (let i = 0; i < mask.length; i++) mask[i] = reg.dist[i] > thr ? 1 : 0;
   const { comps, label } = svComponents(mask, reg.w, reg.h);
-  const big = comps.filter(c => (c.y1 - c.y0 + 1) >= refH * (opts.mainRatio || 0.42) && c.area >= 8);
+  const valid = comps.filter(c => c.area >= 8 && (c.y1 - c.y0 + 1) <= reg.h * 0.9);
+  const maxH = valid.reduce((m, c) => Math.max(m, c.y1 - c.y0 + 1), 0);
+  const tall = valid.find(c => (c.y1 - c.y0 + 1) === maxH);
+  const tcy = tall ? (tall.y0 + tall.y1) / 2 : 0;
+  const big = valid.filter(c => (c.y1 - c.y0 + 1) >= Math.max(maxH * 0.8, refH * (opts.mainRatio || 0.2)) &&
+    Math.abs((c.y0 + c.y1) / 2 - tcy) <= maxH * 0.12);
   if (!big.length) return { main: null, sub: null, reg, label, comps };
   const u = list => ({
     x0: Math.min(...list.map(c => c.x0)), y0: Math.min(...list.map(c => c.y0)),
@@ -1272,7 +1277,7 @@ function svHeaderLines(P, x0, x1, yEnd) {
   const merged = [];
   for (const l of lines) {
     const last = merged[merged.length - 1];
-    if (last && l.y0 - last.y1 <= 3) last.y1 = l.y1; else merged.push({ y0: l.y0, y1: l.y1 });
+    if (last && l.y0 - last.y1 <= 1) last.y1 = l.y1; else merged.push({ y0: l.y0, y1: l.y1 });
   }
   return merged;
 }
@@ -1287,9 +1292,50 @@ function svParseInt(t) {
 
 async function svReadDigits(rec, reg, label, bb, targetH, whitelist) {
   if (!bb) return { v: null, conf: 0 };
-  const im = svInkImage(reg, label, bb, targetH || 40, 16);
-  const r = await rec.digits(im, { psm: 7, whitelist: whitelist || "0123456789" });
-  return { v: svParseInt(r.text), conf: r.conf || 0 };
+  const wl = whitelist || "0123456789";
+  const plus = wl.indexOf("+") >= 0;
+  const bw0 = bb.x1 - bb.x0 + 1, bh0 = bb.y1 - bb.y0 + 1;
+  const merged = !plus && bb.ids && bb.ids.length === 1 && bw0 / bh0 > 0.95;   // 2桁がくっついた1成分
+  const expected = plus ? null : (bb.expect || (merged ? 2 : (bb.ids ? bb.ids.length : 1)));
+  const tries = [[7, targetH || 40], [8, 40], [10, 48], [7, 56], [13, 32], [8, 64]];
+  let best = null;
+  for (const [psm, h] of tries) {
+    if (psm === 10 && expected !== 1) continue;
+    const im = svInkImage(reg, label, bb, h, 16);
+    const r = await rec.digits(im, { psm, whitelist: wl });
+    const digits = String(r.text || "").replace(/\D/g, "");
+    if (!digits) { if (!best) best = { v: null, conf: 0, n: 0 }; continue; }
+    const cand = { v: svParseInt(r.text), conf: r.conf || 0, n: digits.length };
+    if (expected === null || cand.n === expected) return cand;
+    if (!best || best.n === 0 || (cand.n < expected && cand.n > best.n) || (cand.n > expected && best.n < cand.n && best.n < expected)) best = cand;
+  }
+  // 桁数が合わないときは、1文字ずつ読んでつなぐ
+  if (expected && expected > 1 && bb.ids && (bb.ids.length === expected || merged)) {
+    const boxes = {};
+    for (let y = bb.y0; y <= bb.y1; y++) for (let x = bb.x0; x <= bb.x1; x++) {
+      const id = label[y * reg.w + x];
+      if (!id || bb.ids.indexOf(id) < 0) continue;
+      const q = boxes[id] || (boxes[id] = { x0: x, y0: y, x1: x, y1: y, ids: [id] });
+      if (x < q.x0) q.x0 = x; if (x > q.x1) q.x1 = x; if (y < q.y0) q.y0 = y; if (y > q.y1) q.y1 = y;
+    }
+    let list = Object.keys(boxes).map(k => boxes[k]).sort((m, n) => m.x0 - n.x0);
+    if (merged && list.length === 1) {
+      const q = list[0], lo = q.x0 + Math.round((q.x1 - q.x0) * 0.33), hi = q.x0 + Math.round((q.x1 - q.x0) * 0.67);
+      let sx = lo, sc = 1e9;
+      for (let x = lo; x <= hi; x++) { let c = 0; for (let y = q.y0; y <= q.y1; y++) if (label[y * reg.w + x] === q.ids[0]) c++; if (c < sc) { sc = c; sx = x; } }
+      list = [{ x0: q.x0, y0: q.y0, x1: sx, y1: q.y1, ids: q.ids }, { x0: sx + 1, y0: q.y0, x1: q.x1, y1: q.y1, ids: q.ids }];
+    }
+    let txt = "", cmin = 100;
+    for (const q of list) {
+      const im = svInkImage(reg, label, q, 40, 16);
+      const r = await rec.digits(im, { psm: 10, whitelist: wl });
+      const d = String(r.text || "").replace(/\D/g, "");
+      if (d.length !== 1) { txt = ""; break; }
+      txt += d; cmin = Math.min(cmin, r.conf || 0);
+    }
+    if (txt.length === expected) return { v: parseInt(txt, 10), conf: cmin, n: expected };
+  }
+  return best || { v: null, conf: 0 };
 }
 
 function svGroupCells(sess, band, gi, k) {
@@ -1351,12 +1397,43 @@ async function svReadTotals(sess, rec, bi) {
   return res;
 }
 
+/* ヘッダー左端のロゴを避けて、文字が始まる x を求める */
+function svHeaderTextX0(P, yEnd) {
+  const reg = svRegion(P, 0, 0, P.w - 1, yEnd);
+  const fallback = Math.round(P.w * 0.065);
+  if (!reg) return fallback;
+  const cols = new Uint8Array(reg.w);
+  for (let x = 0; x < reg.w; x++) for (let y = 0; y < reg.h; y++) if (reg.dist[y * reg.w + x] > 60) { cols[x] = 1; break; }
+  const gap = Math.max(6, Math.round(P.w * 0.008)), clusters = [];
+  let s = -1, last = -1;
+  for (let x = 0; x < reg.w; x++) {
+    if (cols[x]) { if (s < 0) s = x; last = x; }
+    else if (s >= 0 && x - last > gap) { clusters.push([s, last]); s = -1; }
+  }
+  if (s >= 0) clusters.push([s, last]);
+  // 色付き（ロゴ）で幅の狭い塊は飛ばす
+  const isLogo = ([a, b]) => {
+    if (b - a > P.w * 0.1) return false;
+    let ink = 0, col = 0;
+    for (let y = 0; y < reg.h; y++) for (let x = a; x <= b; x++) {
+      if (reg.dist[y * reg.w + x] <= 60) continue;
+      ink++;
+      const q = (y * P.w + x) * 4, mx = Math.max(P.data[q], P.data[q + 1], P.data[q + 2]), mn = Math.min(P.data[q], P.data[q + 1], P.data[q + 2]);
+      if (mx - mn > 70) col++;
+    }
+    return ink > 0 && col / ink > 0.12;
+  };
+  let k = 0;
+  while (k < clusters.length - 1 && isLogo(clusters[k])) k++;
+  return clusters.length ? Math.max(0, clusters[k][0] - 2) : fallback;
+}
+
 /* ヘッダー（日付・コース名）を日本語モデルで読む */
 async function svReadHeader(sess, rec) {
   const { P, hb } = sess;
   const out = { date: null, course: null, lines: [] };
   try {
-    const x0 = Math.round(P.w * 0.065);
+    const x0 = svHeaderTextX0(P, Math.max(12, hb - 2));
     const lines = svHeaderLines(P, x0, P.w - 1, Math.max(12, hb - 2)).slice(0, 3);
     for (const l of lines) {
       const reg = svRegion(P, x0, l.y0 - 3, P.w - 1, l.y1 + 3);
@@ -1405,6 +1482,7 @@ async function svAnalyze(img, rec, progress) {
 
 /* 選手1人分（18ホール）の打数・パットを読み、色と合計で検算・補正する */
 async function svReadPlayer(sess, rec, bi, progress) {
+  if (sess.kind === "gora") return svReadPlayerGora(sess, rec, bi, progress);
   const { P, bands } = sess;
   const b = bands[bi], bandH = b.y1 - b.y0 + 1;
   const nb = bands[bi + 1];
@@ -1450,7 +1528,8 @@ async function svReadPlayer(sess, rec, bi, progress) {
 }
 
 /* 読み取り結果の検算：色（パー/ボギー/ダボ）・下段の+N・前半/後半の合計で補正し、怪しい箇所に印を付ける */
-function svReconcile(par, cells, totals) {
+function svReconcile(par, cells, totals, opts) {
+  opts = opts || {};
   const notes = [];
   const n = cells.length;
   let agree = 0, cnt = 0;
@@ -1485,6 +1564,19 @@ function svReconcile(par, cells, totals) {
       if (S == null || (P && (S < P - 3 || S > P + 9))) flag = "warn";
     }
     return { v, flag, alts: alts.filter(a => a != null && a !== v), was };
+  });
+
+  // 前半/後半で打数が1つだけ欠けているときは合計から補う
+  const halves0 = [{ from: 0, to: Math.min(9, n), key: "out" }];
+  if (n > 9) halves0.push({ from: 9, to: n, key: "in" });
+  halves0.forEach(h => {
+    const t = totals && totals[h.key] ? totals[h.key].s : null;
+    if (t == null) return;
+    const idxs = []; for (let i = h.from; i < h.to; i++) idxs.push(i);
+    const miss = idxs.filter(i => st[i].v == null);
+    if (miss.length !== 1) return;
+    const fill = t - idxs.reduce((a, i) => a + (st[i].v == null ? 0 : st[i].v), 0);
+    if (fill >= 1 && fill <= 15) { st[miss[0]].v = fill; st[miss[0]].flag = "corr"; notes.push({ type: "info", text: "読めなかった打数を合計（" + t + "）から補いました" }); }
   });
 
   // 前半/後半の打数合計との照合
@@ -1523,16 +1615,26 @@ function svReconcile(par, cells, totals) {
       notes.push({ type: "info", text: h.name + "の打数を合計（" + t + "）に合わせて補正しました" });
     } else {
       notes.push({ type: "warn", text: h.name + "の打数合計が画像（" + t + "）と合いません（読み取り " + sum() + "）。数字を確認してください" });
+      idxs.slice().sort((a, b) => (cells[a].Sconf || 0) - (cells[b].Sconf || 0)).slice(0, 2).forEach(i => { if (st[i].flag === "ok") st[i].flag = "warn"; });
     }
   });
 
   // パット
   const putts = cells.map(c => (c.p != null && c.p >= 0 && c.p <= 9) ? c.p : null);
-  const pflag = putts.map((p, i) => (p == null ? "warn" : "ok"));
+  const pflag = putts.map((p, i) => (p == null && !opts.noPutts ? "warn" : "ok"));
   halves.forEach(h => {
     const t = totals && totals[h.key] ? totals[h.key].p : null;
     if (t == null) return;
     const idxs = []; for (let i = h.from; i < h.to; i++) idxs.push(i);
+    const miss = idxs.filter(i => putts[i] == null);
+    if (miss.length === 1) {
+      const known = idxs.reduce((a, i) => a + (putts[i] == null ? 0 : putts[i]), 0);
+      const fill = t - known;
+      if (fill >= 0 && fill <= 9 && (st[miss[0]].v == null || fill <= st[miss[0]].v - 1)) {
+        putts[miss[0]] = fill; pflag[miss[0]] = "corr";
+        notes.push({ type: "info", text: h.name + "のパット欠けを合計（" + t + "）から補いました" });
+      }
+    }
     if (idxs.some(i => putts[i] == null)) return;
     checked++;
     const sum = idxs.reduce((a, i) => a + putts[i], 0);
@@ -1547,14 +1649,224 @@ function svReconcile(par, cells, totals) {
     if (fixed) { matched++; notes.push({ type: "info", text: h.name + "のパットを合計（" + t + "）に合わせて補正しました" }); }
     else notes.push({ type: "warn", text: h.name + "のパット合計が画像（" + t + "）と合いません（読み取り " + sum + "）。数字を確認してください" });
   });
-  cells.forEach((c, i) => { if (putts[i] != null && st[i].v != null && putts[i] > st[i].v) pflag[i] = "warn"; });
+  cells.forEach((c, i) => { if (putts[i] != null && st[i].v != null && putts[i] > st[i].v - 1) pflag[i] = "warn"; });
 
   const holes = st.map((s, i) => ({ hole: i + 1, par: par[i] || null, strokes: s.v, putts: putts[i], fs: s.flag, fp: pflag[i], was: s.was }));
-  if (checked > 0 && matched === checked && !notes.some(x => x.type === "warn")) {
-    notes.unshift({ type: "ok", text: "前半・後半の打数とパットの合計が画像と一致しました" });
+  const unreadCells = st.some(s => s.v == null) || (!opts.noPutts && putts.some(p => p == null));
+  if (checked > 0 && matched === checked && !unreadCells && !notes.some(x => x.type === "warn")) {
+    notes.unshift({ type: "ok", text: opts.noPutts ? "前半・後半の打数の合計が画像と一致しました（この行にパットの記載はありません）" : "前半・後半の打数とパットの合計が画像と一致しました" });
   }
   const warnCnt = holes.filter(h => h.fs === "warn" || h.fp === "warn").length;
   return { holes, notes, warnCnt, trust };
+}
+
+/* ==========================================================================
+   楽天GORA型スコアカード（緑ヘッダー・白地・黒数字／■▲などの囲み）
+   ========================================================================== */
+function svRuns(flags, minLen) {
+  const runs = []; let s = -1;
+  for (let i = 0; i <= flags.length; i++) {
+    const on = i < flags.length && flags[i];
+    if (on && s < 0) s = i;
+    if (!on && s >= 0) { if (i - s >= (minLen || 1)) runs.push([s, i - 1]); s = -1; }
+  }
+  return runs;
+}
+
+async function svAnalyzeGora(img, rec, progress) {
+  progress = progress || function () {};
+  const P = svPrep(img);
+  const { w, h, L, data } = P;
+  const isGreen = (x, y) => { const p = (y * w + x) * 4; return data[p + 1] - data[p] > 40 && data[p + 1] - data[p + 2] > 40; };
+  // 緑のヘッダー帯
+  const gRows = new Array(h).fill(false);
+  for (let y = 0; y < h; y++) { let c = 0; for (let x = 0; x < w; x += 3) if (isGreen(x, y)) c++; gRows[y] = c > (w / 3) * 0.5; }
+  const gr = svRuns(gRows, 20).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))[0];
+  if (!gr) return null;
+  const bar = { y0: gr[0], y1: gr[1] };
+  const gray = (x, y) => { const v = L[y * w + x]; return v > 110 && v < 249; };
+
+  // Par行の縦罫線 → セル境界
+  const py0 = bar.y1 + 6;
+  let thickStart = -1;
+  {
+    const nx0 = 8, nx1 = Math.min(w - 1, Math.round(w * 0.18));
+    const rows = [];
+    for (let y = py0; y < h; y++) { let c = 0; for (let x = nx0; x < nx1; x++) if (gray(x, y)) c++; rows.push(c / (nx1 - nx0) > 0.8); }
+    const runs = svRuns(rows, 1);
+    for (const r of runs) { if (r[1] - r[0] >= 10) { thickStart = py0 + r[0]; break; } }
+  }
+  if (thickStart < 0) return null;
+  const parY0 = bar.y1 + 5, parY1 = thickStart - 3;
+  const colFlags = [];
+  for (let x = 0; x < w; x++) { let c = 0; for (let y = parY0 + 3; y <= parY1 - 3; y++) if (gray(x, y)) c++; colFlags.push(c / (parY1 - parY0 - 5) > 0.7); }
+  const lineRuns = svRuns(colFlags, 1);
+  const lines = []; lineRuns.forEach(r => { const c = (r[0] + r[1]) / 2; if (!lines.length || c - lines[lines.length - 1] > 12) lines.push(c); });
+  if (lines.length < 20) return null;
+  // ホール幅 d の連続（OUT 9マス → 前半欄 約2d → IN 9マス）を探す（余分な線があっても耐える）
+  const diffs = []; for (let i = 0; i + 1 < lines.length; i++) diffs.push(lines[i + 1] - lines[i]);
+  const sortedD = diffs.slice().sort((m, n) => m - n), d = sortedD[Math.floor(sortedD.length * 0.4)];
+  const near = (v, t, tol) => Math.abs(v - t) <= t * tol;
+  let st0 = -1;
+  for (let i = 0; i + 19 < lines.length && st0 < 0; i++) {
+    let ok = true;
+    for (let k = 0; k < 9 && ok; k++) ok = near(diffs[i + k], d, 0.25);
+    ok = ok && near(diffs[i + 9], 2 * d, 0.3);
+    for (let k = 10; k < 19 && ok; k++) ok = near(diffs[i + k], d, 0.25);
+    if (ok) st0 = i;
+  }
+  if (st0 < 0) return null;
+  const holeCells = [];
+  for (let k = 0; k < 9; k++) holeCells.push([Math.round(lines[st0 + k] + 3), Math.round(lines[st0 + k + 1] - 3)]);
+  for (let k = 10; k < 19; k++) holeCells.push([Math.round(lines[st0 + k] + 3), Math.round(lines[st0 + k + 1] - 3)]);
+  const outTot = [Math.round(lines[st0 + 9] + 3), Math.round(lines[st0 + 10] - 3)];
+  const inTot = (w - 1 - lines[st0 + 19] > 30) ? [Math.round(lines[st0 + 19] + 3), w - 2] : null;
+  const nameCell = [Math.round(lines[0] + 3), Math.round(lines[st0] - 3)];
+  // 選手行：名前欄の水平罫線で区切る
+  const nx0 = nameCell[0] + 6, nx1 = nameCell[1] - 6;
+  const flagsY = [];
+  for (let y = 0; y < h; y++) { let c = 0; for (let x = nx0; x < nx1; x++) if (gray(x, y)) c++; flagsY.push(c / (nx1 - nx0) > 0.8); }
+  const yr = svRuns(flagsY, 1).filter(r => r[0] >= thickStart);
+  // 最初の太い帯（スペーサ）の後から、次の太い帯（表の終わり）までを行に分ける
+  const rowsAll = []; let started = false, prevEnd = -1;
+  for (const r of yr) {
+    const th = r[1] - r[0] + 1;
+    if (!started) { if (th >= 10) { started = true; prevEnd = r[1]; } continue; }
+    const row = { y0: prevEnd + 3, y1: r[0] - 3 };
+    if (row.y1 - row.y0 >= 20) rowsAll.push(row);
+    prevEnd = r[1];
+    if (th >= 10) break;
+  }
+  if (!rowsAll.length) return null;
+  const maxH = Math.max(...rowsAll.map(r => r.y1 - r.y0));
+  const players = [];
+  rowsAll.forEach(r => {
+    const isPutt = (r.y1 - r.y0) < maxH * 0.8 && players.length && !players[players.length - 1].putt;
+    if (isPutt) players[players.length - 1].putt = r; else players.push({ score: r, putt: null });
+  });
+  progress("表の構造を検出しました（選手 " + players.length + " 人）");
+
+  const sess = {
+    kind: "gora", P, bands: players.map(p => p.score), players, groups: [{ x0: holeCells[0][0] - 3, x1: holeCells[8][1] + 3 }],
+    holeCells, outTot, inTot, parRow: { y0: parY0 + 2, y1: parY1 }, nameCell
+  };
+  // Par
+  const par = [];
+  for (const c of holeCells) {
+    const reg = svRegion(P, c[0] + 3, sess.parRow.y0, c[1] - 3, sess.parRow.y1);
+    if (!reg) { par.push(null); continue; }
+    const sp = svSplitGlyphs(reg, reg.h, { noSub: true });
+    const r = await svReadDigits(rec, reg, sp.label, sp.main, 40);
+    par.push(r.v >= 3 && r.v <= 6 ? r.v : null);
+  }
+  sess.par = par;
+  progress("Par を読み取りました");
+  // 合計欄
+  sess.totals = [];
+  for (const pl of players) {
+    const t = { out: null, in: null, gross: null };
+    for (const [key, cell] of [["out", outTot], ["in", inTot]]) {
+      if (!cell || cell[1] - cell[0] < 20) continue;
+      const rs = svRegion(P, cell[0] + 2, pl.score.y0, cell[1], pl.score.y1);
+      let sv = null; if (rs) { const sp = svSplitGlyphs(rs, rs.h); sv = (await svReadDigits(rec, rs, sp.label, sp.main, 40)).v; }
+      let pv = null;
+      if (pl.putt) { const rp = svRegion(P, cell[0] + 2, pl.putt.y0, cell[1], pl.putt.y1); if (rp) { const sp = svSplitGlyphs(rp, rp.h); pv = (await svReadDigits(rec, rp, sp.label, sp.main, 40)).v; } }
+      t[key] = { s: sv, p: pv };
+    }
+    if (t.out && t.in && t.out.s != null && t.in.s != null) t.gross = { s: t.out.s + t.in.s, p: null };
+    sess.totals.push(t);
+  }
+  progress("合計欄を読み取りました");
+  // ヘッダー（日付・コース名）
+  sess.header = await svReadHeaderGora(sess, rec, bar);
+  progress("日付・コース名を読み取りました");
+  return sess;
+}
+
+async function svReadHeaderGora(sess, rec, bar) {
+  const { P } = sess;
+  const out = { date: null, course: null, lines: [] };
+  try {
+    // 暗いタイトルバーの下〜コース名ラベルの上
+    let y0 = 0;
+    for (let y = 0; y < bar.y0; y++) { let dark = 0; for (let x = 0; x < P.w; x += 4) if (P.L[y * P.w + x] < 70) dark++; if (dark > P.w / 4 * 0.6) y0 = y + 1; }
+    const yEnd = Math.max(y0 + 20, bar.y0 - 40);
+    const reg = svRegion(P, 0, y0 + 4, P.w - 1, yEnd);
+    if (!reg) return out;
+    const rows = []; for (let y = 0; y < reg.h; y++) { let c = 0; for (let x = 0; x < reg.w; x++) if (reg.dist[y * reg.w + x] > 80) c++; rows.push(c >= 2); }
+    const rr = svRuns(rows, 12);
+    if (!rr.length) return out;
+    // 一番大きな文字の行（タイトル行）
+    const line = rr.sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))[0];
+    const cols = []; for (let x = 0; x < reg.w; x++) { let on = false; for (let y = line[0]; y <= line[1]; y++) if (reg.dist[y * reg.w + x] > 80) { on = true; break; } cols.push(on); }
+    const gap = Math.round(P.w * 0.012), segs = []; let s = -1, last = -1;
+    for (let x = 0; x < cols.length; x++) { if (cols[x]) { if (s < 0) s = x; last = x; } else if (s >= 0 && x - last > gap) { segs.push([s, last]); s = -1; } }
+    if (s >= 0) segs.push([s, last]);
+    for (const sg of segs.slice(0, 3)) {
+      const r2 = svRegion(P, sg[0] - 3, y0 + 4 + line[0] - 3, sg[1] + 3, y0 + 4 + line[1] + 3);
+      if (!r2) continue;
+      const im = svInkRegion(r2, 3, 16);
+      out.lines.push(((await rec.text(im, "jpn", 7)) || "").replace(/\s+/g, ""));
+    }
+  } catch (e) { return out; }
+  for (const t of out.lines) {
+    const m = t.match(/(20\d{2})年(\d{1,2})月(\d{1,2})日/) || t.match(/(20\d{2})[\/.\-](\d{1,2})[\/.\-](\d{1,2})/);
+    if (m && !out.date) { const mo = +m[2], d = +m[3]; if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) out.date = `${m[1]}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`; }
+  }
+  for (const t of out.lines) {
+    if (/^\d{4}[\/年]/.test(t) || /ティー|グリーン/.test(t)) continue;
+    const jp = t.replace(/[^぀-ヿ一-鿿・ー]/g, "");
+    if (jp.length >= 4) { out.course = jp; break; }
+  }
+  return out;
+}
+
+async function svReadPlayerGora(sess, rec, bi, progress) {
+  const { P, holeCells, players } = sess;
+  const pl = players[bi];
+  const cells = [];
+  for (let i = 0; i < holeCells.length; i++) {
+    const c = holeCells[i];
+    const cell = { cls: null, S: null, Sconf: 0, p: null, pconf: 0, N: null };
+    const reg = svRegion(P, c[0] + 2, pl.score.y0, c[1] - 2, pl.score.y1);
+    if (reg) {
+      // 囲み線（■▲）は大きな連結成分として除き、数字だけ読む
+      const mask = new Uint8Array(reg.w * reg.h);
+      for (let k = 0; k < mask.length; k++) mask[k] = reg.dist[k] > 90 ? 1 : 0;
+      const cc = svComponents(mask, reg.w, reg.h);
+      const digs = cc.comps.filter(q => q.area >= 12 && (q.x1 - q.x0 + 1) < reg.w * 0.6 && (q.y1 - q.y0 + 1) >= reg.h * 0.22 && (q.y1 - q.y0 + 1) < reg.h * 0.75);
+      let useCc = cc, useBb = null;
+      if (digs.length) {
+        useBb = { x0: Math.min(...digs.map(q => q.x0)), y0: Math.min(...digs.map(q => q.y0)), x1: Math.max(...digs.map(q => q.x1)), y1: Math.max(...digs.map(q => q.y1)), ids: digs.map(q => q.id) };
+      } else {
+        // 数字が囲み線とくっついているとき：しきい値を上げて囲みから切り離す
+        for (const thr of [130, 170, 200]) {
+          const m2 = new Uint8Array(reg.w * reg.h);
+          for (let k = 0; k < m2.length; k++) m2[k] = reg.dist[k] > thr ? 1 : 0;
+          const c2 = svComponents(m2, reg.w, reg.h);
+          const ps = c2.comps.filter(q => q.area >= 6 && q.x0 > 2 && q.x1 < reg.w - 3 && q.y0 > 2 && q.y1 < reg.h - 3);
+          if (!ps.length) continue;
+          const bx = { x0: Math.min(...ps.map(q => q.x0)), y0: Math.min(...ps.map(q => q.y0)), x1: Math.max(...ps.map(q => q.x1)), y1: Math.max(...ps.map(q => q.y1)), ids: ps.map(q => q.id) };
+          const bh = bx.y1 - bx.y0 + 1, bw = bx.x1 - bx.x0 + 1;
+          if (bh >= reg.h * 0.22 && bh <= reg.h * 0.75) { bx.expect = bw / bh > 0.85 ? 2 : 1; useBb = bx; useCc = c2; break; }
+        }
+      }
+      if (useBb) {
+        const m = await svReadDigits(rec, reg, useCc.label, useBb, 40);
+        cell.S = m.v; cell.Sconf = m.conf;
+      }
+    }
+    if (pl.putt) {
+      const rp = svRegion(P, c[0] + 2, pl.putt.y0, c[1] - 2, pl.putt.y1);
+      if (rp) {
+        const sp = svSplitGlyphs(rp, rp.h);
+        if (sp.main) { const m = await svReadDigits(rec, rp, sp.label, sp.main, 40); cell.p = m.v; cell.pconf = m.conf; }
+      }
+    }
+    cells.push(cell);
+    progress && progress(cells.length, holeCells.length);
+  }
+  return svReconcile(sess.par, cells, sess.totals[bi], { noPutts: !pl.putt });
 }
 
 /* ====== ブラウザ側：認識器・画像読込・選手選択 ====== */
@@ -1608,6 +1920,16 @@ function svFuzzyCourse(name) {
     if (hit) return hit;
   }
   return name;
+}
+
+/* 画像の種類を自動判別して構造を読む（Golf Network+ 型 → 楽天GORA型 の順） */
+async function svAnalyzeAny(img, rec, progress) {
+  let sess = null;
+  try { sess = await svAnalyze(img, rec, progress); } catch (e) { console.warn("GN analyze", e); }
+  if (sess && sess.par && sess.par.filter(x => x).length >= 12) return sess;
+  try { sess = await svAnalyzeGora(img, rec, progress); } catch (e) { console.warn("GORA analyze", e); sess = null; }
+  if (sess && sess.par && sess.par.filter(x => x).length >= 12) return sess;
+  return null;
 }
 
 </script>
@@ -3250,56 +3572,60 @@ async function handleOcrFiles(event) {
   document.getElementById("ocrNotes").innerHTML = "";
   document.getElementById("ocrRowAssignBox").style.display = "";
 
-  // まず「スコアカード表」として構造ごと読み取る（Golf Network+ などの画面向け）。複数枚は1枚ずつ別ラウンドとして順に取り込む
+  // 画像ごとに「表の構造」を読み取る。複数枚は1枚ずつ別ラウンドとして順に確認・保存（不要な画像はスキップ可）
   ocrQueue = []; ocrQueueIdx = 0;
-  try {
-    for (let idx = 0; idx < files.length; idx++) {
-      statusMsg.textContent = `画像 ${idx + 1} / ${files.length}：表の構造を解析中...`;
+  for (let idx = 0; idx < files.length; idx++) {
+    const tag = `画像 ${idx + 1} / ${files.length}：`;
+    statusMsg.textContent = tag + "表の構造を解析中...";
+    let item = { type: "legacy", file: files[idx] };
+    try {
       const cv = await svLoadImage(files[idx]);
       const im = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height);
-      const sess = await svAnalyze({ width: im.width, height: im.height, data: im.data }, svRec, m => { statusMsg.textContent = `画像 ${idx + 1} / ${files.length}：${m}...`; });
-      if (sess && sess.par && sess.par.filter(x => x).length >= 12) ocrQueue.push({ sess, cv });
-    }
-  } catch (e) { console.warn("structured OCR failed", e); }
-  if (ocrQueue.length) {
-    cancelOnly.style.display = "none";
-    editorBody.style.display = "block";
-    loadOcrQueueItem();
-    return;
+      const sess = await svAnalyzeAny({ width: im.width, height: im.height, data: im.data }, svRec, m => { statusMsg.textContent = tag + m + "..."; });
+      if (sess) item = { type: "sv", sess, cv };
+    } catch (e) { console.warn("structured OCR failed", e); }
+    ocrQueue.push(item);
   }
-
-  statusMsg.textContent = "表の構造を検出できなかったため、簡易読み取りに切り替えます...";
-  const allRows = [];
-  for (let idx = 0; idx < files.length; idx++) {
-    statusMsg.textContent = `画像 ${idx + 1} / ${files.length} を解析中...`;
-    try {
-      const txt = await recognizeSingleImageCanvas(files[idx]);
-      const lines = txt.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      lines.forEach((line, lIdx) => {
-        const nums = (line.match(/\b\d{1,2}\b/g) || []).map(Number).filter(n => n >= 1 && n <= 15);
-        if (nums.length >= 6) {
-          allRows.push({
-            id: `img${idx + 1}_r${lIdx + 1}`,
-            label: `画像${idx + 1} 行${lIdx + 1} (${nums.slice(0, 9).join(" ")})`,
-            nums
-          });
-        }
-      });
-    } catch (e) {}
-  }
-
-  ocrDetectedRows = allRows;
-  ocrDraftHoles = makeBlankHoles(state.currentRound.course);
-  autoAssignDetectedRows();
-
-  statusMsg.textContent = `${files.length}枚の解析完了。行の割り当てや数字を確認・修正できます。`;
   cancelOnly.style.display = "none";
   editorBody.style.display = "block";
+  await loadOcrQueueItem();
+}
+
+async function loadLegacyOcrItem(file) {
+  const statusMsg = document.getElementById("ocrStatusMsg");
+  svSession = null; svSrcCanvas = null; ocrPreset = null; ocrFlags = null; ocrNotesData = [];
+  document.getElementById("ocrPlayerBox").style.display = "none";
+  document.getElementById("ocrNotes").innerHTML = "";
+  document.getElementById("ocrRowAssignBox").style.display = "";
+  const prefix = ocrQueue.length > 1 ? `${ocrQueueIdx + 1} / ${ocrQueue.length} 枚目：` : "";
+  statusMsg.textContent = prefix + "表の形式を判別できなかったため、簡易読み取り中...";
+  const rows = [];
+  try {
+    const txt = await recognizeSingleImageCanvas(file);
+    txt.split(/\r?\n/).map(l => l.trim()).filter(Boolean).forEach((line, lIdx) => {
+      const nums = (line.match(/\b\d{1,2}\b/g) || []).map(Number).filter(n => n >= 1 && n <= 15);
+      if (nums.length >= 6) rows.push({ id: `r${lIdx + 1}`, label: `行${lIdx + 1} (${nums.slice(0, 9).join(" ")})`, nums });
+    });
+  } catch (e) {}
+  ocrDetectedRows = rows;
+  ocrDraftHoles = makeBlankHoles(state.currentRound.course);
+  autoAssignDetectedRows();
+  statusMsg.textContent = prefix + "簡易読み取りです。行の割り当てや数字を確認・修正してください。";
   renderOcrEditor();
 }
 
-function loadOcrQueueItem() {
+function updateOcrSkipButton() {
+  const skip = document.getElementById("ocrSkipBtn");
+  if (!skip) return;
+  const total = ocrQueue.length;
+  skip.style.display = total > 1 ? "block" : "none";
+  skip.textContent = ocrQueueIdx < total - 1 ? "この画像は取り込まず次へ" : "この画像は取り込まず終了";
+}
+
+async function loadOcrQueueItem() {
   const item = ocrQueue[ocrQueueIdx];
+  updateOcrSkipButton();
+  if (item.type === "legacy") { await loadLegacyOcrItem(item.file); return; }
   const sess = item.sess;
   svSession = sess; svSrcCanvas = item.cv;
   ocrDraftHoles = makeBlankHoles(state.currentRound.course);
@@ -3311,14 +3637,13 @@ function loadOcrQueueItem() {
   };
   const total = ocrQueue.length;
   document.getElementById("ocrStatusMsg").textContent = (total > 1 ? `${ocrQueueIdx + 1} / ${total} 枚目：` : "") + "読み取るプレーヤーを選んでください。";
-  const skip = document.getElementById("ocrSkipBtn");
-  if (skip) skip.style.display = ocrQueueIdx < total - 1 ? "block" : "none";
   showOcrPlayerPicker();
   renderOcrEditor();
 }
 
 function skipOcrQueueItem() {
   if (ocrQueueIdx < ocrQueue.length - 1) { ocrQueueIdx++; loadOcrQueueItem(); }
+  else closeOcrModal();
 }
 
 function showOcrPlayerPicker() {
@@ -3509,10 +3834,9 @@ function applyOcrResult() {
   saveState();
   initCourseSelect();
   renderAll();
-  if (ocrPreset && ocrQueueIdx < ocrQueue.length - 1) {
+  if (ocrQueueIdx < ocrQueue.length - 1) {
     ocrQueueIdx++;
-    loadOcrQueueItem();
-    document.getElementById("ocrStatusMsg").textContent = `保存しました。` + document.getElementById("ocrStatusMsg").textContent;
+    loadOcrQueueItem().then(() => { const el = document.getElementById("ocrStatusMsg"); el.textContent = "保存しました。" + el.textContent; });
     return;
   }
   closeOcrModal();
