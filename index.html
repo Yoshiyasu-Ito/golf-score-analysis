@@ -1944,11 +1944,10 @@ function renderParOverParChart(m) {
     return;
   }
 
-  // Final score pace lines on Par 72: 90 (+18 = +1.00/H), 100 (+28 = +1.56/H), 110 (+38 = +2.11/H)
-  const pace90  = 18 / 18; // 1.00
-  const pace100 = 28 / 18; // 1.56
-  const pace110 = 38 / 18; // 2.11
   const paceOf = s => (s - 72) / 18;   // 最終スコア → 1ホールあたりのプラス打数
+  // 色の区切り: [スコア上限, 色]。どれにも当たらなければ赤
+  const paceSteps = [[90, "#0f766e"], [100, "#0284c7"], [120, "#d97706"], [140, "#ea580c"]];
+  const colorOfScore = sc => (paceSteps.find(([max]) => sc <= max + 1e-9) || [0, "#dc2626"])[1];
 
   const maxDataVal = Math.max(...validItems.map(it => {
     if (mode === "split") {
@@ -1975,10 +1974,7 @@ function renderParOverParChart(m) {
   // Final score vertical reference lines ONLY (no integer gridlines, no '切り' text)
   const refLines = [];
   for (let sc = 80; sc <= lastTick; sc += 10) {
-  refLines.push({
-    val: paceOf(sc), label: String(sc),
-    color: sc <= 90 ? "#0f766e" : (sc <= 100 ? "#0284c7" : (sc <= 110 ? "#d97706" : "#dc2626"))
-  });
+    refLines.push({ val: paceOf(sc), label: String(sc), color: colorOfScore(sc) });
   }
   refLines.forEach(ref => {
     const x = xScale(ref.val);
