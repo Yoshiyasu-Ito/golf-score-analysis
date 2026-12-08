@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<title>Golf Score & Analytics v5.9h</title>
+<title>Golf Score & Analytics v5.15</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root {
@@ -483,6 +483,8 @@
     background: var(--primary);
     color: #ffffff;
   }
+  .help-btn { width: 18px; height: 18px; border-radius: 50%; border: 1px solid #94a3b8; background: #fff; color: #64748b; font-size: 11px; font-weight: 800; line-height: 1; padding: 0; cursor: pointer; }
+  .help-pop { display: none; text-wrap: pretty; font-size: 11px; line-height: 1.5; color: #475569; background: #f1f5f9; border-radius: 8px; padding: 8px 10px; margin: 0 0 8px; }
   .legend-strip {
     display: flex;
     gap: 12px;
@@ -663,7 +665,7 @@
 
 <header>
   <div class="header-top">
-    <span class="ver-badge">v5.9h</span>
+    <span class="ver-badge">v5.15</span>
     <div class="top-tabs">
       <button class="top-tab-btn active" id="tabBtnInput" onclick="switchTab('input')">入力</button>
       <button class="top-tab-btn" id="tabBtnAnalytics" onclick="switchTab('analytics')">分析</button>
@@ -845,7 +847,8 @@
 
     <!-- Priority 2: Score Distribution -->
     <div class="card">
-      <div class="card-title">打数分布（ホール数・割合）</div>
+      <div class="card-title"><span style="display:flex;align-items:center;gap:6px;"><span id="distCardTitle">打数分布</span><button class="help-btn" id="distHelpBtn" style="display:none;" onclick="toggleHelp('distHelp')">?</button></span><div class="mode-pills"><button class="mode-pill-btn active" id="distModeScoreBtn" onclick="setDistMode('score')">打数</button><button class="mode-pill-btn" id="distModeGreenBtn" onclick="setDistMode('green')">乗るまで</button></div></div>
+      <div class="help-pop" id="distHelp">グリーンに乗るまでの打数（<span style="white-space:nowrap;">打数−パット数</span>）。<span style="white-space:nowrap;">パーオン＝パー−2打</span>、<span style="white-space:nowrap;">ボギーオン＝パー−1打</span>で乗せたホール。</div>
       <div class="chart-wrap">
         <svg id="distSvg" class="dist-svg" viewBox="0 0 360 190"></svg>
       </div>
@@ -854,18 +857,20 @@
     <!-- Priority 3: Par-by-Par & 1st-Putt Distance Companion Analysis (Total vs Breakdown Toggle) -->
     <div class="card">
       <div class="card-title">
-        <span>Par別 平均打数</span>
-        <div class="mode-pills" style="display:none;">
-          <button class="mode-pill-btn active" id="parModeTotalBtn" onclick="setParAnalysisMode('total')">合計</button>
-          <button class="mode-pill-btn" id="parModeSplitBtn" onclick="setParAnalysisMode('split')">内訳 (ショット/パット)</button>
+        <span style="display:flex;align-items:center;gap:6px;"><span id="parCardTitle">Par別 平均</span><button class="help-btn" id="parHelpBtn" style="display:none;" onclick="toggleHelp('parHelp')">?</button></span>
+        <div class="mode-pills">
+          <button class="mode-pill-btn active" id="parModeTotalBtn" onclick="setParAnalysisMode('total')">打数</button>
+          <button class="mode-pill-btn" id="parModeGreenBtn" onclick="setParAnalysisMode('green')">乗るまで</button>
+          <button id="parModeSplitBtn" style="display:none;"></button>
         </div>
       </div>
 
-      <div id="parSplitLegend" class="legend-strip" style="display:none;">
+      <div id="parSplitLegend" class="legend-strip" style="display:none;" data-green="1">
         <span><i class="legend-dot" style="background:#0284c7;"></i>パット以外 (ショット+アプローチ)</span>
         <span><i class="legend-dot" style="background:#f59e0b;"></i>パット目標差</span>
       </div>
 
+      <div class="help-pop" id="parHelp">乗るまでの打数が、パーオンより平均で何打多いか。<span style="white-space:nowrap;">カッコ内は乗るまでの平均打数。</span></div>
       <div class="chart-wrap">
         <svg id="parBarSvg" class="par-bar-svg" viewBox="0 0 360 162"></svg>
       </div>
@@ -879,7 +884,7 @@
     </div>
 
     <div class="card">
-      <div class="card-title"><span>距離別パット分析</span><div class="mode-pills"><button class="mode-pill-btn" id="puttModeDiffBtn" onclick="setPuttMode('diff')">パット数</button><button class="mode-pill-btn" id="puttModeCountBtn" onclick="setPuttMode('count')">回数</button></div></div>
+      <div class="card-title"><span>距離別パット分析</span><div class="mode-pills"><button class="mode-pill-btn" id="puttModeCountBtn" onclick="setPuttMode('count')">回数</button><button class="mode-pill-btn" id="puttModeDiffBtn" onclick="setPuttMode('diff')">パット数</button></div></div>
       <div class="chart-wrap"><svg id="puttGreenSvg" viewBox="0 0 360 126" style="width:100%;height:auto"></svg></div>
     </div>
 
@@ -2089,6 +2094,7 @@ function createDemoState() {
     courses: [...DEFAULT_COURSES],
     fanHeatmapMode: "count",
     parAnalysisMode: "total",
+    distMode: "score",
     analyticsScopeTarget: "round",
     analyticsScopePeriod: "all",
     trendMetric: "score",
@@ -2148,6 +2154,7 @@ function loadState() {
       if (!state.currentRound.memo) state.currentRound.memo = "";
       if (!state.fanHeatmapMode) state.fanHeatmapMode = "count";
       if (!state.parAnalysisMode) state.parAnalysisMode = "total";
+      if (!state.distMode) state.distMode = "score";
       if (!state.analyticsScopeTarget) state.analyticsScopeTarget = "round";
       if (!state.analyticsScopePeriod) state.analyticsScopePeriod = "all";
       if (!state.trendMetric) state.trendMetric = "score";
@@ -2183,6 +2190,7 @@ function saveState() {
       fanHeatmapMode: state.fanHeatmapMode,
         puttGreenMode: state.puttGreenMode,
       parAnalysisMode: state.parAnalysisMode,
+      distMode: state.distMode,
       analyticsScopeTarget: state.analyticsScopeTarget,
       analyticsScopePeriod: state.analyticsScopePeriod,
       trendMetric: state.trendMetric,
@@ -2554,6 +2562,12 @@ function getDiffHeatColor(d) {
 }
 
 function setFanMode(m) { state.fanHeatmapMode = m; saveState(); renderHeaderAndAnalytics(); }
+function toggleHelp(id) { const el = document.getElementById(id); el.style.display = el.style.display === "block" ? "none" : "block"; }
+function syncHelp(prefix, on) {
+  document.getElementById(prefix + "HelpBtn").style.display = on ? "" : "none";
+  if (!on) document.getElementById(prefix + "Help").style.display = "none";
+}
+function setDistMode(m) { state.distMode = m; saveState(); renderHeaderAndAnalytics(); }
 function setPuttMode(m) { state.puttGreenMode = m; saveState(); renderHeaderAndAnalytics(); }
 
 function renderPuttGreenSummary(holes) {
@@ -2962,13 +2976,49 @@ function renderScorecardTable(holes) {
    - Clean numeric target score vertical lines: 90 (+1.00), 100 (+1.56), 110 (+2.11)
    - Mode toggle: '合計' vs '内訳 (ショット/パット)'
    ========================================================================== */
-function renderParOverParChart(m) {
+function renderParOnDevChart(svg, holes) {
+  // 乗るまでの打数(打数−パット)がパーオン(Par−2打)より平均で何打多いか
+  const colors = ["#0f766e", "#65a30d", "#d97706", "#ea580c", "#dc2626"];
+  const colorOf = dev => colors[Math.min(4, Math.max(0, Math.round(dev)))];
+  const rows = [3, 4, 5].map(par => {
+    const on = holes.filter(h => h.par === par && h.strokes !== null && h.putts !== null)
+                    .map(h => Math.max(1, h.strokes - h.putts));
+    if (!on.length) return { par, data: null };
+    const avg = on.reduce((a, b) => a + b, 0) / on.length;
+    return { par, data: { avg, dev: avg - (par - 2) } };
+  });
+  const valid = rows.filter(r => r.data);
+  if (!valid.length) {
+    svg.innerHTML = `<text x="180" y="80" font-size="12" fill="#9ca3af" text-anchor="middle">パットのデータがありません</text>`;
+    return;
+  }
+  const maxAxis = Math.max(1, ...valid.map(r => r.data.dev)) * 1.1;
+  const w = 360, h = 162, padL = 46, padR = 58, padT = 22, padB = 10;
+  const plotW = w - padL - padR, plotH = h - padT - padB, rowStep = plotH / 3, barH = 22;
+  let out = `<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#cbd5e1" stroke-width="1.2"/>`;
+  rows.forEach((r, idx) => {
+    const cy = padT + rowStep * idx + rowStep / 2;
+    out += `<text x="${padL - 8}" y="${(cy + 4).toFixed(1)}" font-size="12" font-weight="900" fill="#1e293b" text-anchor="end">Par ${r.par}</text>`;
+    if (!r.data) { out += `<text x="${padL + 8}" y="${(cy + 4).toFixed(1)}" font-size="11" fill="#9ca3af">-</text>`; return; }
+    const dev = r.data.dev;
+    const barW = Math.max(4, (Math.max(0, dev) / maxAxis) * plotW);
+    out += `<rect x="${padL}" y="${(cy - barH / 2).toFixed(1)}" width="${barW.toFixed(1)}" height="${barH}" rx="5" fill="${colorOf(dev)}" opacity="0.9"/>`;
+    out += `<text x="${(padL + barW + 6).toFixed(1)}" y="${(cy - 1).toFixed(1)}" font-size="11.5" font-weight="900" fill="#111827">${dev >= 0 ? "+" : ""}${dev.toFixed(2)}</text>`;
+    out += `<text x="${(padL + barW + 6).toFixed(1)}" y="${(cy + 10).toFixed(1)}" font-size="9" font-weight="700" fill="#64748b">(${r.data.avg.toFixed(1)})</text>`;
+  });
+  svg.innerHTML = out;
+}
+
+function renderParOverParChart(m, holesAll) {
   const svg = document.getElementById("parBarSvg");
-  const mode = state.parAnalysisMode || "total";
+  const mode = state.parAnalysisMode === "green" ? "green" : "total";
 
   document.getElementById("parModeTotalBtn").classList.toggle("active", mode === "total");
-  document.getElementById("parModeSplitBtn").classList.toggle("active", mode === "split");
-  document.getElementById("parSplitLegend").style.display = mode === "split" ? "flex" : "none";
+  document.getElementById("parModeGreenBtn").classList.toggle("active", mode === "green");
+  svg.setAttribute("viewBox", "0 0 360 162");
+  syncHelp("par", mode === "green");
+  if (mode === "green") { document.getElementById("parSplitLegend").style.display = "none"; renderParOnDevChart(svg, holesAll || []); return; }
+  document.getElementById("parSplitLegend").style.display = "none";
 
   const items = [
     { par: 3, label: "Par 3", data: m.par3 },
@@ -3171,7 +3221,7 @@ function renderFirstPuttAnalysisChart(holes, m) {
 }
 
 function renderHeaderAndAnalytics() {
-  state.parAnalysisMode = "total";
+  if (state.parAnalysisMode !== "green") state.parAnalysisMode = "total";
   const active = getActiveRound();
   const activeMetrics = calcMetrics(active.holes);
 
@@ -3287,10 +3337,10 @@ function renderHeaderAndAnalytics() {
   }
 
   // Priority 2: Score Distribution
-  renderDistChart(m.bins, m.n);
+  renderDistChart(m.bins, m.n, combinedHoles);
 
   // Priority 3: Par-by-Par & 1st-Putt Distance Companion Analysis
-  renderParOverParChart(m);
+  renderParOverParChart(m, combinedHoles);
   renderFirstPuttAnalysisChart(combinedHoles, m);
 
   // Priority 4 (Auxiliary): Tee Shot Heatmap
@@ -3301,10 +3351,25 @@ function renderHeaderAndAnalytics() {
   renderTrendChart();
 }
 
-function renderDistChart(bins, totalPlayed) {
+function renderDistChart(bins, totalPlayed, holesAll) {
   const svg = document.getElementById("distSvg");
-  const labels = ["アンダー", "Par", "ボギー", "ダボ", "トリ", "+4～"];
-  const colors = ["#0284c7", "#0f766e", "#65a30d", "#d97706", "#ea580c", "#dc2626"];
+  const gmode = state.distMode === "green";
+  document.getElementById("distModeScoreBtn").classList.toggle("active", !gmode);
+  document.getElementById("distModeGreenBtn").classList.toggle("active", gmode);
+  document.getElementById("distCardTitle").textContent = "打数分布";
+  syncHelp("dist", gmode);
+  let labels = ["アンダー", "パー", "ボギー", "ダボ", "トリ", "+4～"];
+  let colors = ["#0284c7", "#0f766e", "#65a30d", "#d97706", "#ea580c", "#dc2626"];
+  if (gmode) {
+    // 乗るまでの打数 = 打数 − パット数（パー基準：パーオン=Par−2打で乗った）
+    labels = ["バーディオン", "パーオン", "ボギーオン", "ダボオン", "トリオン", "4オン〜"];
+    bins = new Array(6).fill(0); totalPlayed = 0;
+    (holesAll || []).forEach(h => {
+      if (h.strokes === null || h.putts === null) return;
+      const on = Math.max(1, h.strokes - h.putts);
+      bins[Math.min(5, Math.max(0, on - (h.par - 2) + 1))]++; totalPlayed++;
+    });
+  }
   const maxVal = Math.max(4, ...bins);
   const w = 360, h = 190;
   const padL = 24, padR = 12, padT = 26, padB = 32;
@@ -4392,6 +4457,7 @@ checkIncomingShareParam();
       fanHeatmapMode: state.fanHeatmapMode,
       puttGreenMode: state.puttGreenMode,
       parAnalysisMode: state.parAnalysisMode,
+      distMode: state.distMode,
       analyticsScopeTarget: state.analyticsScopeTarget,
       analyticsScopePeriod: state.analyticsScopePeriod,
       trendMetric: state.trendMetric,
@@ -4438,6 +4504,7 @@ checkIncomingShareParam();
       if (c.fanHeatmapMode) state.fanHeatmapMode = c.fanHeatmapMode;
       if (c.puttGreenMode) state.puttGreenMode = c.puttGreenMode;
       if (c.parAnalysisMode) state.parAnalysisMode = c.parAnalysisMode;
+      if (c.distMode) state.distMode = c.distMode;
       if (c.analyticsScopeTarget) state.analyticsScopeTarget = c.analyticsScopeTarget;
       if (c.analyticsScopePeriod) state.analyticsScopePeriod = c.analyticsScopePeriod;
       if (c.trendMetric) state.trendMetric = c.trendMetric;
