@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<title>Golf Score & Analytics v5.20</title>
+<title>Golf Score & Analytics v5.22</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root {
@@ -515,6 +515,14 @@
     padding: 14px;
     overflow-y: auto;
   }
+  .cm-row { border-bottom: 1px solid #e5e7eb; padding: 10px 0; }
+  .cm-name { font-weight: 800; font-size: 14px; color: #111827; word-break: break-all; }
+  .cm-cnt { font-size: 11px; color: #64748b; margin: 2px 0 6px; }
+  .cm-acts { display: flex; gap: 6px; }
+  .cm-merge { gap: 6px; margin-top: 8px; align-items: center; }
+  .cm-btn { font-size: 12px; padding: 5px 10px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #334155; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .cm-btn:disabled { opacity: 0.35; cursor: default; }
+  .cm-del { color: #b91c1c; border-color: #fecaca; }
   .modal-backdrop.open { display: flex; }
   .modal-card {
     width: 100%;
@@ -665,7 +673,7 @@
 
 <header>
   <div class="header-top">
-    <span class="ver-badge">v5.20</span>
+    <span class="ver-badge">v5.22</span>
     <div class="top-tabs">
       <button class="top-tab-btn active" id="tabBtnInput" onclick="switchTab('input')">入力</button>
       <button class="top-tab-btn" id="tabBtnAnalytics" onclick="switchTab('analytics')">分析</button>
@@ -935,10 +943,13 @@
 
     <div class="card">
       <div class="card-title">
-        <span>ラウンド履歴（タップでスコア展開）</span>
-        <select id="filterCourse" onchange="renderHistory()" style="font-size:12px;padding:4px;border-radius:6px;">
-          <option value="ALL">全コース</option>
-        </select>
+        <span>ラウンド履歴</span>
+        <span style="display:flex;gap:6px;align-items:center;">
+          <button class="cm-btn" onclick="openCourseManager()">コース整理</button>
+          <select id="filterCourse" onchange="renderHistory()" style="font-size:12px;padding:4px;border-radius:6px;">
+            <option value="ALL">全コース</option>
+          </select>
+        </span>
       </div>
       <div id="courseSummary" style="font-size:13px;color:#374151;margin-bottom:8px;font-weight:700;"></div>
       <datalist id="courseDatalist"></datalist>
@@ -960,6 +971,14 @@
 </main>
 
 <!-- AUTH MODAL -->
+<div id="courseModal" class="modal-backdrop">
+  <div class="modal-card">
+    <h3>コース整理</h3>
+    <div id="courseManagerList"></div>
+    <button class="action-btn btn-undo" style="width:100%;margin-top:10px;min-height:40px;font-size:13px;" onclick="closeCourseManager()">閉じる</button>
+  </div>
+</div>
+
 <div id="authModal" class="modal-backdrop">
   <div class="modal-card">
     <h3>クラウド同期</h3>
@@ -1971,11 +1990,8 @@ const DEFAULT_COURSES = [
   "美濃白川ゴルフ倶楽部"
 ];
 
-const COURSE_PAR_PRESETS = {
-  "岐阜関カントリー倶楽部": [4,4,3,4,5,4,3,4,5, 4,4,3,4,5,4,3,4,5],
-  "レイクグリーンゴルフ倶楽部": [4,5,4,3,4,4,3,5,4, 4,4,3,5,4,4,3,4,5],
-  "各務原カントリー倶楽部": [4,4,3,5,4,4,3,4,5, 4,5,3,4,4,4,3,5,4]
-};
+// コースごとのパー配置は、取り込み・保存したラウンドから自動で覚える（state.coursePars）
+const COURSE_PAR_PRESETS = {};
 
 const STORAGE_KEY = "golf_app_v3_state";
 
@@ -1997,8 +2013,11 @@ const FIRST_PUTT_LABELS = {
   far: "8m- (目標 3)"
 };
 
+function learnedPars(courseName) {
+  try { return (state.coursePars && state.coursePars[courseName]) || null; } catch (e) { return null; }
+}
 function makeBlankHoles(courseName) {
-  const preset = COURSE_PAR_PRESETS[courseName];
+  const preset = learnedPars(courseName);
   return Array.from({length: 18}, (_, i) => {
     const p = preset ? preset[i] : 4;
     return {
@@ -2010,6 +2029,170 @@ function makeBlankHoles(courseName) {
       tee: null
     };
   });
+}
+
+
+/* ==========================================================================
+   Course name management (名寄せ・統合・削除)。削除と統合は「メモ」を残して同期でも復活させない
+   ========================================================================== */
+function courseCore(n) {
+  return String(n || "").replace(/[\s　]/g, "")
+    .replace(/(カントリークラブ|カントリー倶楽部|ゴルフ倶楽部|ゴルフクラブ|ゴルフコース|倶楽部|クラブ|カントリー|ゴルフ|C\.?C\.?|G\.?C\.?)/gi, "");
+}
+function levDist(a, b) {
+  const m = a.length, n = b.length;
+  if (!m) return n; if (!n) return m;
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    const cur = [i];
+    for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[n];
+}
+function courseSimilarity(a, b) {
+  const A = courseCore(a), B = courseCore(b);
+  if (!A || !B) return 0;
+  if (A === B) return 1;
+  if (Math.min(A.length, B.length) >= 2 && (A.includes(B) || B.includes(A))) return 0.85;
+  return 1 - levDist(A, B) / Math.max(A.length, B.length);
+}
+function similarCourses(name) {
+  return (state.courses || []).filter(c => c !== name)
+    .map(c => ({ name: c, score: courseSimilarity(name, c) }))
+    .filter(x => x.score >= 0.6).sort((a, b) => b.score - a.score).slice(0, 3);
+}
+function canonCourse(name) {
+  let n = String(name || "").trim();
+  const al = state.courseAlias || {};
+  for (let i = 0; i < 6 && al[n] && al[n] !== n; i++) n = al[n];
+  return n;
+}
+function registerCourse(name, toFront) {
+  if (!name) return;
+  if (!state.courses.includes(name)) { if (toFront) state.courses.unshift(name); else state.courses.push(name); }
+  state.deletedCourses = (state.deletedCourses || []).filter(x => x !== name);
+}
+/* 名前を確定する：統合済みの別名は自動で直し、似た名前があれば「同じコースか」を確認する */
+function resolveCourseName(raw) {
+  let name = String(raw || "").trim();
+  if (!name) return name;
+  name = canonCourse(name);
+  if (state.courses.includes(name)) return name;
+  const c = similarCourses(name)[0];
+  if (c && confirm(`「${name}」は「${c.name}」と同じコースですか？\n\nOK：同じコース（以後は自動で統一）\nキャンセル：別のコースとして追加`)) {
+    state.courseAlias[name] = c.name;
+    return c.name;
+  }
+  return name;
+}
+function normalizeCourses() {
+  state.deletedCourses = state.deletedCourses || [];
+  state.courseAlias = state.courseAlias || {};
+  (state.history || []).forEach(r => { if (r.course) r.course = canonCourse(r.course); });
+  if (state.currentRound && state.currentRound.course) state.currentRound.course = canonCourse(state.currentRound.course);
+  const used = new Set((state.history || []).map(r => r.course));
+  if (state.currentRound) used.add(state.currentRound.course);
+  const dead = new Set(state.deletedCourses);
+  const out = [];
+  (state.courses || []).forEach(c => {
+    const n = canonCourse(c);
+    if (n && !out.includes(n) && (!dead.has(n) || used.has(n))) out.push(n);
+  });
+  used.forEach(n => { if (n && !out.includes(n)) out.push(n); });
+  state.courses = out;
+  state.coursePars = state.coursePars || {};
+  Object.keys(state.coursePars).forEach(k => {
+    const n = canonCourse(k);
+    if (n !== k) { if (!state.coursePars[n]) state.coursePars[n] = state.coursePars[k]; delete state.coursePars[k]; }
+  });
+  bootstrapCoursePars();
+}
+function learnCoursePars(entry) {
+  if (!entry || !entry.course || !Array.isArray(entry.holes) || entry.holes.length !== 18) return;
+  const pars = entry.holes.map(h => h.par);
+  if (!pars.every(p => p === 3 || p === 4 || p === 5)) return;
+  if (pars.every(p => p === 4)) return;   // 未設定の初期値は覚えない
+  state.coursePars[entry.course] = pars;
+}
+function bootstrapCoursePars() {
+  state.coursePars = state.coursePars || {};
+  const seen = new Set();
+  (state.history || []).forEach(r => {     // 履歴は新しい順：コースごとに一番新しいラウンドから覚える
+    if (!r.course || seen.has(r.course) || state.coursePars[r.course]) return;
+    seen.add(r.course);
+    learnCoursePars(r);
+  });
+}
+function courseUsage() {
+  const m = {};
+  (state.history || []).forEach(r => { m[r.course] = (m[r.course] || 0) + 1; });
+  return m;
+}
+function mergeCourse(from, to) {
+  to = String(to || "").trim();
+  if (!to || from === to) return;
+  (state.history || []).forEach(r => { if (r.course === from) r.course = to; });
+  if (state.currentRound.course === from) state.currentRound.course = to;
+  Object.keys(state.courseAlias).forEach(k => { if (state.courseAlias[k] === from) state.courseAlias[k] = to; });
+  state.courseAlias[from] = to;
+  if (state.coursePars[from]) { if (!state.coursePars[to]) state.coursePars[to] = state.coursePars[from]; delete state.coursePars[from]; }
+  const idx = state.courses.indexOf(from);
+  state.courses = state.courses.filter(c => c !== from);
+  if (!state.courses.includes(to)) state.courses.splice(Math.max(0, idx), 0, to);
+  if (!state.deletedCourses.includes(from)) state.deletedCourses.push(from);
+  state.deletedCourses = state.deletedCourses.filter(x => x !== to);
+  saveState(); initCourseSelect(); renderAll(); renderCourseManager();
+}
+function deleteCourseName(name) {
+  if ((courseUsage()[name] || 0) > 0 || state.currentRound.course === name) return;
+  state.courses = state.courses.filter(c => c !== name);
+  if (!state.deletedCourses.includes(name)) state.deletedCourses.push(name);
+  saveState(); initCourseSelect(); renderAll(); renderCourseManager();
+}
+
+let cmList = [];
+function openCourseManager() { renderCourseManager(); document.getElementById("courseModal").classList.add("open"); }
+function closeCourseManager() { document.getElementById("courseModal").classList.remove("open"); }
+function renderCourseManager() {
+  const use = courseUsage();
+  cmList = [...state.courses].sort((a, b) => (use[b] || 0) - (use[a] || 0) || a.localeCompare(b, "ja"));
+  const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  document.getElementById("courseManagerList").innerHTML = cmList.map((c, i) => {
+    const n = use[c] || 0, inUse = n > 0 || state.currentRound.course === c;
+    const opts = cmList.filter(x => x !== c).map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join("");
+    return `<div class="cm-row">
+      <div class="cm-name">${esc(c)}</div>
+      <div class="cm-cnt">${n ? n + "ラウンド" : "未使用"}</div>
+      <div class="cm-acts">
+        <button class="cm-btn" onclick="cmRename(${i})">名前変更</button>
+        <button class="cm-btn" onclick="cmToggleMerge(${i})">統合</button>
+        <button class="cm-btn cm-del" ${inUse ? "disabled" : ""} onclick="cmDelete(${i})">削除</button>
+      </div>
+      <div class="cm-merge" id="cmMerge${i}" style="display:none;">
+        <select id="cmSel${i}" class="field-inp" style="margin:0;">${opts}</select>
+        <button class="cm-btn" onclick="cmDoMerge(${i})">この名前にまとめる</button>
+      </div></div>`;
+  }).join("");
+}
+function cmRename(i) {
+  const from = cmList[i];
+  const to = prompt("新しい名前", from);
+  if (to && to.trim() && to.trim() !== from) mergeCourse(from, to.trim());
+}
+function cmToggleMerge(i) {
+  const el = document.getElementById("cmMerge" + i);
+  el.style.display = el.style.display === "none" ? "flex" : "none";
+}
+function cmDoMerge(i) {
+  const from = cmList[i], to = document.getElementById("cmSel" + i).value;
+  if (!to) return;
+  const n = courseUsage()[from] || 0;
+  if (confirm(`「${from}」${n ? "の" + n + "ラウンド分" : ""}を「${to}」にまとめます。`)) mergeCourse(from, to);
+}
+function cmDelete(i) {
+  const c = cmList[i];
+  if (confirm(`「${c}」を削除します。`)) deleteCourseName(c);
 }
 
 /* ==========================================================================
@@ -2092,6 +2275,9 @@ function createDemoState() {
 
   return {
     courses: [...DEFAULT_COURSES],
+    deletedCourses: [],
+    courseAlias: {},
+    coursePars: {},
     fanHeatmapMode: "count",
     parAnalysisMode: "total",
     distMode: "score",
@@ -2155,6 +2341,9 @@ function loadState() {
       if (!state.fanHeatmapMode) state.fanHeatmapMode = "count";
       if (!state.parAnalysisMode) state.parAnalysisMode = "total";
       if (!state.distMode) state.distMode = "score";
+      if (!Array.isArray(state.deletedCourses)) state.deletedCourses = [];
+      if (!state.coursePars || typeof state.coursePars !== "object") state.coursePars = {};
+      if (!state.courseAlias || typeof state.courseAlias !== "object") state.courseAlias = {};
       if (!state.analyticsScopeTarget) state.analyticsScopeTarget = "round";
       if (!state.analyticsScopePeriod) state.analyticsScopePeriod = "all";
       if (!state.trendMetric) state.trendMetric = "score";
@@ -2163,6 +2352,7 @@ function loadState() {
         state = createDemoState();
         saveState();
       }
+      normalizeCourses();
     } else {
       state = createDemoState();
       saveState();
@@ -2187,6 +2377,9 @@ function saveState() {
   try {
     const toSave = {
       courses: state.courses,
+      deletedCourses: state.deletedCourses || [],
+      courseAlias: state.courseAlias || {},
+      coursePars: state.coursePars || {},
       fanHeatmapMode: state.fanHeatmapMode,
         puttGreenMode: state.puttGreenMode,
       parAnalysisMode: state.parAnalysisMode,
@@ -2275,10 +2468,8 @@ function changeCourse(val) {
 function addCustomCourse() {
   const name = prompt("コース名を入力（標準Par 4）");
   if (!name || !name.trim()) return;
-  const trimmed = name.trim();
-  if (!state.courses.includes(trimmed)) {
-    state.courses.unshift(trimmed);
-  }
+  const trimmed = resolveCourseName(name);
+  registerCourse(trimmed, true);
   const active = getActiveRound();
   active.course = trimmed;
   if (!isReviewMode() && !active.holes.some(h => h.strokes !== null)) {
@@ -3759,7 +3950,7 @@ async function loadOcrQueueItem() {
   ocrDetectedRows = []; ocrFlags = null; ocrNotesData = [];
   ocrPreset = {
     date: sess.header && sess.header.date,
-    course: sess.header && sess.header.course ? svFuzzyCourse(sess.header.course) : ""
+    course: sess.header && sess.header.course ? canonCourse(svFuzzyCourse(sess.header.course)) : ""
   };
   const total = ocrQueue.length;
   document.getElementById("ocrStatusMsg").textContent = (total > 1 ? `${ocrQueueIdx + 1} / ${total} 枚目：` : "") + "読み取るプレーヤーを選んでください。";
@@ -3931,11 +4122,9 @@ function renderOcrEditor() {
 
 function applyOcrResult() {
   if (!ocrDraftHoles) return;
-  const courseName = (document.getElementById("ocrCourseInput").value || "").trim() || state.currentRound.course;
+  const courseName = resolveCourseName((document.getElementById("ocrCourseInput").value || "").trim()) || state.currentRound.course;
   const dateVal = document.getElementById("ocrDateInput").value || new Date().toISOString().slice(0, 10);
-  if (!state.courses.includes(courseName)) {
-    state.courses.unshift(courseName);
-  }
+  registerCourse(courseName, true);
   const m = calcMetrics(ocrDraftHoles);
   if (m.n === 0) {
     alert("打数が1ホールも入力されていません。");
@@ -3954,6 +4143,7 @@ function applyOcrResult() {
     holes: JSON.parse(JSON.stringify(ocrDraftHoles))
   };
   state.history.unshift(entry);
+  learnCoursePars(entry);
   reviewDraft = JSON.parse(JSON.stringify(entry));
   sharedViewRound = null;
   state.analyticsScopeTarget = "round";
@@ -3995,6 +4185,7 @@ function saveRoundToHistory() {
     holes: JSON.parse(JSON.stringify(state.currentRound.holes))
   };
   state.history.unshift(entry);
+  learnCoursePars(entry);
 
   const keepCourse = state.currentRound.course;
   state.currentRound = {
@@ -4041,8 +4232,8 @@ function updateHistoryField(id, field, val) {
   if (!r) return;
   val = String(val || "").trim();
   if (!val) { renderHistory(); return; }
+  if (field === "course") { val = resolveCourseName(val); registerCourse(val, false); }
   r[field] = val;
-  if (field === "course" && !state.courses.includes(val)) state.courses.push(val);
   if (reviewDraft && reviewDraft.id === id) reviewDraft[field] = val;
   expandedHistoryId.add(id);
   saveState();
@@ -4473,6 +4664,9 @@ checkIncomingShareParam();
   function packState() {
     return {
       courses: state.courses,
+      deletedCourses: state.deletedCourses || [],
+      courseAlias: state.courseAlias || {},
+      coursePars: state.coursePars || {},
       fanHeatmapMode: state.fanHeatmapMode,
       puttGreenMode: state.puttGreenMode,
       parAnalysisMode: state.parAnalysisMode,
@@ -4511,6 +4705,9 @@ checkIncomingShareParam();
   function applyCloudData(c, merge) {
     const tomb = new Set([...(state.deletedIds || []), ...((c && c.deletedIds) || [])]);
     state.deletedIds = Array.from(tomb);
+    state.deletedCourses = Array.from(new Set([...(state.deletedCourses || []), ...((c && c.deletedCourses) || [])]));
+    state.courseAlias = { ...((c && c.courseAlias) || {}), ...(state.courseAlias || {}) };
+    state.coursePars = { ...((c && c.coursePars) || {}), ...(state.coursePars || {}) };
     if (merge) {
       // 端末にだけある変更（未送信）を残して、クラウド側と合流する
       const map = new Map();
@@ -4532,6 +4729,7 @@ checkIncomingShareParam();
       if (typeof c.curHoleIdx === "number") state.curHoleIdx = c.curHoleIdx;
       if (Array.isArray(c.history)) state.history = c.history.filter(r => !tomb.has(r.id));
     }
+    normalizeCourses();
     if (origSaveState) origSaveState();
     initCourseSelect();
     renderAll();
