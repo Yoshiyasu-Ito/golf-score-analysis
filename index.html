@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<title>Golf Score & Analytics v5.16</title>
+<title>Golf Score & Analytics v5.20</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root {
@@ -665,7 +665,7 @@
 
 <header>
   <div class="header-top">
-    <span class="ver-badge">v5.16</span>
+    <span class="ver-badge">v5.20</span>
     <div class="top-tabs">
       <button class="top-tab-btn active" id="tabBtnInput" onclick="switchTab('input')">入力</button>
       <button class="top-tab-btn" id="tabBtnAnalytics" onclick="switchTab('analytics')">分析</button>
@@ -2583,12 +2583,12 @@ function renderPuttGreenSummary(holes) {
   const tot = st.near.n + st.mid.n + st.far.n, mx = Math.max(st.near.n, st.mid.n, st.far.n);
   const col0 = d => d === null ? "#e2e8f0" : d <= 0.15 ? "#cdeae6" : d <= 0.5 ? "#e1f0c6" : d <= 0.9 ? "#fde3b3" : d <= 1.3 ? "#fbcaa6" : "#f6b5b0";
   const col = k => mode === "count" ? getCountHeatColor(st[k].n, mx) : col0(st[k].d);
-  const dt = k => st[k].d === null ? "-" : (st[k].d > 0 ? "+" : "") + st[k].d.toFixed(2);
+  const dt = k => st[k].d === null ? "-" : (st[k].d > 0 ? "+" : "") + st[k].d.toFixed(1);
   const cy = 62;
   const z = (k, x, lbl) => {
     let big, sub = "";
     if (mode === "count") { big = st[k].n + "回"; sub = (tot ? Math.round(st[k].n / tot * 100) : 0) + "%"; }
-    else { big = st[k].p === null ? "-" : st[k].p.toFixed(2); sub = st[k].d === null ? "" : "(" + dt(k) + ")"; }
+    else { big = st[k].p === null ? "-" : st[k].p.toFixed(1); sub = st[k].d === null ? "" : "(" + dt(k) + ")"; }
     return `<text x="${x}" y="${cy - 17}" font-size="10" fill="#475569" text-anchor="middle">${lbl}</text><text x="${x}" y="${cy + 8}" font-size="22" font-weight="900" fill="#14281f" text-anchor="middle">${big}</text><text x="${x}" y="${cy + 26}" font-size="13" font-weight="800" fill="#14281f" text-anchor="middle">${sub}</text>`;
   };
   svg.innerHTML = `
@@ -2647,7 +2647,7 @@ function renderFanHeatmap(holes) {
     const midA = (z.a1 + z.a2) / 2;
     const lp = polarToXY(cx, cy, (rInner + rOuter) / 2 + 2, midA);
     const fill = isAvgMode ? getDiffHeatColor(st.avgDiff) : getCountHeatColor(st.cnt, maxCnt);
-    const dTxt = st.avgDiff !== null ? `${st.avgDiff >= 0 ? "+" : ""}${st.avgDiff.toFixed(1)}打` : "-";
+    const dTxt = st.avgDiff !== null ? `${st.avgDiff >= 0 ? "+" : ""}${st.avgDiff.toFixed(1)}` : "-";
     const valTxt = isAvgMode ? dTxt : `${st.cnt}回(${st.pct}%)`;
 
     out += `<path d="${d}" fill="${fill}" stroke="#cbd5e1" stroke-width="2"/>`;
@@ -2659,7 +2659,7 @@ function renderFanHeatmap(holes) {
   const duffPath = ringSectorPath(cx, cy, rCenter, rInner, 185, 355);
   const duffPos = polarToXY(cx, cy, (rCenter + rInner) / 2, 270);
   const duffFill = isAvgMode ? getDiffHeatColor(duffSt.avgDiff) : getCountHeatColor(duffSt.cnt, maxCnt);
-  const duffVal = isAvgMode ? (duffSt.avgDiff !== null ? `${duffSt.avgDiff >= 0 ? "+" : ""}${duffSt.avgDiff.toFixed(1)}打` : "-") : `${duffSt.cnt}回(${duffSt.pct}%)`;
+  const duffVal = isAvgMode ? (duffSt.avgDiff !== null ? `${duffSt.avgDiff >= 0 ? "+" : ""}${duffSt.avgDiff.toFixed(1)}` : "-") : `${duffSt.cnt}回(${duffSt.pct}%)`;
   out += `<path d="${duffPath}" fill="${duffFill}" stroke="#cbd5e1" stroke-width="2"/>`;
   out += `<text class="fan-lbl" x="${duffPos.x.toFixed(1)}" y="${(duffPos.y - 7).toFixed(1)}" font-size="11" fill="#92400e">チョロ</text>`;
   out += `<text class="fan-sub" x="${duffPos.x.toFixed(1)}" y="${(duffPos.y + 7).toFixed(1)}" font-size="11" fill="#111827">${duffVal}</text>`;
@@ -2667,7 +2667,7 @@ function renderFanHeatmap(holes) {
   const noDrSt = statsMap["no_dr"];
   const hubPath = ringSectorPath(cx, cy, 0, rCenter, 180, 360);
   const noDrFill = isAvgMode ? getDiffHeatColor(noDrSt.avgDiff) : getCountHeatColor(noDrSt.cnt, maxCnt);
-  const noDrVal = isAvgMode ? (noDrSt.avgDiff !== null ? `${noDrSt.avgDiff >= 0 ? "+" : ""}${noDrSt.avgDiff.toFixed(1)}打` : "-") : `${noDrSt.cnt}回`;
+  const noDrVal = isAvgMode ? (noDrSt.avgDiff !== null ? `${noDrSt.avgDiff >= 0 ? "+" : ""}${noDrSt.avgDiff.toFixed(1)}` : "-") : `${noDrSt.cnt}回`;
   out += `<path d="${hubPath}" fill="${noDrFill}" stroke="#cbd5e1" stroke-width="2"/>`;
   out += `<text class="fan-lbl" x="${cx}" y="${cy - 25}" font-size="10" fill="#334155">DR不使用</text>`;
   out += `<text class="fan-sub" x="${cx}" y="${cy - 11}" font-size="11" fill="#111827">${noDrVal}</text>`;
@@ -2976,26 +2976,47 @@ function renderScorecardTable(holes) {
    - Clean numeric target score vertical lines: 90 (+1.00), 100 (+1.56), 110 (+2.11)
    - Mode toggle: '合計' vs '内訳 (ショット/パット)'
    ========================================================================== */
-function renderParOnDevChart(svg, holes) {
-  // 乗るまでの打数(打数−パット)がパーオン(Par−2打)より平均で何打多いか
-  const colors = ["#0f766e", "#65a30d", "#d97706", "#ea580c", "#dc2626"];
-  const colorOf = dev => colors[Math.min(4, Math.max(0, Math.round(dev)))];
-  const rows = [3, 4, 5].map(par => {
-    const on = holes.filter(h => h.par === par && h.strokes !== null && h.putts !== null)
-                    .map(h => Math.max(1, h.strokes - h.putts));
+function parSharedAxis(m, holes) {
+  // 「打数」と「乗るまで」で横軸を揃える：両方の最大値に合わせる
+  const paceOf = sc => (sc - 72) / 18;
+  const vals = [m.par3, m.par4, m.par5].filter(d => d).map(d => d.diff)
+    .concat(parOnDevs(holes).filter(r => r.data).map(r => r.data.dev));
+  const maxDataVal = Math.max(0, ...vals);
+  const lastTick = Math.max(100, Math.ceil((72 + 18 * maxDataVal + 3) / 10) * 10);
+  return { lastTick, maxAxis: paceOf(lastTick) + 0.1 };
+}
+
+function parOnDevs(holes) {
+  // 乗るまでの打数が、パーオン(Par−2打)より平均で何打多いか
+  return [3, 4, 5].map(par => {
+    const on = (holes || []).filter(h => h.par === par && h.strokes !== null && h.putts !== null)
+                            .map(h => Math.max(1, h.strokes - h.putts));
     if (!on.length) return { par, data: null };
     const avg = on.reduce((a, b) => a + b, 0) / on.length;
     return { par, data: { avg, dev: avg - (par - 2) } };
   });
+}
+
+function renderParOnDevChart(svg, holes, m) {
+  // 乗るまでの打数(打数−パット)がパーオン(Par−2打)より平均で何打多いか
+  const colors = ["#0f766e", "#65a30d", "#d97706", "#ea580c", "#dc2626"];
+  const colorOf = dev => colors[Math.min(4, Math.max(0, Math.round(dev)))];
+  const rows = parOnDevs(holes);
   const valid = rows.filter(r => r.data);
   if (!valid.length) {
     svg.innerHTML = `<text x="180" y="80" font-size="12" fill="#9ca3af" text-anchor="middle">パットのデータがありません</text>`;
     return;
   }
-  const maxAxis = Math.max(1, ...valid.map(r => r.data.dev)) * 1.1;
+  const maxAxis = parSharedAxis(m, holes).maxAxis;   // 「打数」表示と同じ横軸
   const w = 360, h = 162, padL = 46, padR = 58, padT = 22, padB = 10;
   const plotW = w - padL - padR, plotH = h - padT - padB, rowStep = plotH / 3, barH = 22;
   let out = `<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#cbd5e1" stroke-width="1.2"/>`;
+  // 「打数」表示と同じ位置に目盛りの線だけ残す（数字は出さない）
+  const { lastTick } = parSharedAxis(m, holes);
+  for (let sc = 80; sc <= lastTick; sc += 10) {
+    const x = padL + (Math.min((sc - 72) / 18, maxAxis) / maxAxis) * plotW;
+    out += `<line x1="${x.toFixed(1)}" y1="${padT - 2}" x2="${x.toFixed(1)}" y2="${padT + plotH}" stroke="${scoreBandColor(sc)}" stroke-width="1.3" stroke-dasharray="3,2" opacity="0.5"/>`;
+  }
   rows.forEach((r, idx) => {
     const cy = padT + rowStep * idx + rowStep / 2;
     out += `<text x="${padL - 8}" y="${(cy + 4).toFixed(1)}" font-size="12" font-weight="900" fill="#1e293b" text-anchor="end">Par ${r.par}</text>`;
@@ -3003,8 +3024,8 @@ function renderParOnDevChart(svg, holes) {
     const dev = r.data.dev;
     const barW = Math.max(4, (Math.max(0, dev) / maxAxis) * plotW);
     out += `<rect x="${padL}" y="${(cy - barH / 2).toFixed(1)}" width="${barW.toFixed(1)}" height="${barH}" rx="5" fill="${colorOf(dev)}" opacity="0.9"/>`;
-    out += `<text x="${(padL + barW + 6).toFixed(1)}" y="${(cy - 1).toFixed(1)}" font-size="11.5" font-weight="900" fill="#111827">${dev >= 0 ? "+" : ""}${dev.toFixed(2)}</text>`;
-    out += `<text x="${(padL + barW + 6).toFixed(1)}" y="${(cy + 10).toFixed(1)}" font-size="9" font-weight="700" fill="#64748b">(${r.data.avg.toFixed(2)})</text>`;
+    out += `<text x="${(padL + barW + 6).toFixed(1)}" y="${(cy - 1).toFixed(1)}" font-size="11.5" font-weight="900" fill="#111827">${dev >= 0 ? "+" : ""}${dev.toFixed(1)}</text>`;
+    out += `<text x="${(padL + barW + 6).toFixed(1)}" y="${(cy + 10).toFixed(1)}" font-size="9" font-weight="700" fill="#64748b">(${r.data.avg.toFixed(1)})</text>`;
   });
   svg.innerHTML = out;
 }
@@ -3017,7 +3038,7 @@ function renderParOverParChart(m, holesAll) {
   document.getElementById("parModeGreenBtn").classList.toggle("active", mode === "green");
   svg.setAttribute("viewBox", "0 0 360 162");
   syncHelp("par", mode === "green");
-  if (mode === "green") { document.getElementById("parSplitLegend").style.display = "none"; renderParOnDevChart(svg, holesAll || []); return; }
+  if (mode === "green") { document.getElementById("parSplitLegend").style.display = "none"; renderParOnDevChart(svg, holesAll || [], m); return; }
   document.getElementById("parSplitLegend").style.display = "none";
 
   const items = [
@@ -3036,14 +3057,7 @@ function renderParOverParChart(m, holesAll) {
   // 色の区切り: [スコア上限, 色]。どれにも当たらなければ赤
   const colorOfScore = scoreBandColor;
 
-  const maxDataVal = Math.max(...validItems.map(it => {
-    if (mode === "split") {
-      return Math.max(it.data.diff, Math.max(0, it.data.nonPuttLoss) + Math.max(0, it.data.puttLoss));
-    }
-    return it.data.diff;
-  }));
-  const lastTick = Math.max(100, Math.ceil((72 + 18 * maxDataVal + 3) / 10) * 10);
-  const maxAxis = paceOf(lastTick) + 0.1;
+  const { lastTick, maxAxis } = parSharedAxis(m, holesAll);
 
   const w = 360, h = 162;
   const padL = 46, padR = 58, padT = 22, padB = 10;
@@ -3079,14 +3093,14 @@ function renderParOverParChart(m, holesAll) {
     }
 
     const diff = it.data.diff;
-    const signStr = diff >= 0 ? `+${diff.toFixed(2)}` : diff.toFixed(2);
+    const signStr = diff >= 0 ? `+${diff.toFixed(1)}` : diff.toFixed(1);
 
     if (mode === "total") {
       const barW = Math.max(4, (Math.max(0, diff) / maxAxis) * plotW);
       const barColor = colorOfScore(72 + 18 * diff);
       out += `<rect x="${padL}" y="${(cy - barH / 2).toFixed(1)}" width="${barW.toFixed(1)}" height="${barH}" rx="5" fill="${barColor}" opacity="0.9"/>`;
       out += `<text x="${(padL + barW + 6).toFixed(1)}" y="${(cy - 1).toFixed(1)}" font-size="11.5" font-weight="900" fill="#111827">${signStr}</text>`;
-      out += `<text x="${(padL + barW + 6).toFixed(1)}" y="${(cy + 10).toFixed(1)}" font-size="9" font-weight="700" fill="#64748b">(${it.data.avg.toFixed(2)})</text>`;
+      out += `<text x="${(padL + barW + 6).toFixed(1)}" y="${(cy + 10).toFixed(1)}" font-size="9" font-weight="700" fill="#64748b">(${it.data.avg.toFixed(1)})</text>`;
     } else {
       // Breakdown mode: Non-putt (Shot+Approach) vs Putt over-target
       const shotPart = Math.max(0, it.data.nonPuttLoss);
@@ -3101,8 +3115,8 @@ function renderParOverParChart(m, holesAll) {
       if (wPutt > 0.5) {
         out += `<rect x="${(padL + wShot).toFixed(1)}" y="${(cy - barH / 2).toFixed(1)}" width="${wPutt.toFixed(1)}" height="${barH}" rx="4" fill="#f59e0b" opacity="0.92"/>`;
       }
-      const shotTxt = `${it.data.nonPuttLoss >= 0 ? '+' : ''}${it.data.nonPuttLoss.toFixed(2)}`;
-      const puttTxt = `${it.data.puttLoss >= 0 ? '+' : ''}${it.data.puttLoss.toFixed(2)}`;
+      const shotTxt = `${it.data.nonPuttLoss >= 0 ? '+' : ''}${it.data.nonPuttLoss.toFixed(1)}`;
+      const puttTxt = `${it.data.puttLoss >= 0 ? '+' : ''}${it.data.puttLoss.toFixed(1)}`;
       out += `<text x="${(padL + totalBarW + 6).toFixed(1)}" y="${(cy - 1).toFixed(1)}" font-size="10.5" font-weight="900" fill="#0284c7">他 ${shotTxt}</text>`;
       out += `<text x="${(padL + totalBarW + 6).toFixed(1)}" y="${(cy + 10).toFixed(1)}" font-size="10" font-weight="900" fill="#d97706">パ ${puttTxt}</text>`;
     }
@@ -3175,7 +3189,7 @@ function renderFirstPuttAnalysisChart(holes, m) {
       const barX = Math.min(xZero, xVal);
       const barW = Math.max(4, Math.abs(xVal - xZero));
       const barColor = z.diff <= 0 ? "#0f766e" : (z.diff <= 0.25 ? "#d97706" : "#dc2626");
-      const signStr = z.diff > 0 ? `+${z.diff.toFixed(2)}` : (z.diff === 0 ? "±0.00" : z.diff.toFixed(2));
+      const signStr = z.diff > 0 ? `+${z.diff.toFixed(1)}` : (z.diff === 0 ? "±0.0" : z.diff.toFixed(1));
       const labelX = Math.max(xZero, xVal) + 6;
 
       out += `<rect x="${barX.toFixed(1)}" y="${(cy - barH / 2).toFixed(1)}" width="${barW.toFixed(1)}" height="${barH}" rx="4" fill="${barColor}" opacity="0.9"/>`;
@@ -3212,11 +3226,11 @@ function renderFirstPuttAnalysisChart(holes, m) {
     const causeHint = m.puttDiffAvg > 0.15
       ? "グリーン上のパット目標超過あり"
       : "パットは目標圏内（ショット・アプローチ優先）";
-    puttDiagTxt = `<br>パット目標差: <strong>${pSign}${m.puttDiffAvg.toFixed(2)}/H</strong>（${causeHint}）`;
+    puttDiagTxt = `<br>パット目標差: <strong>${pSign}${m.puttDiffAvg.toFixed(1)}/H</strong>（${causeHint}）`;
   }
 
   summaryEl.innerHTML =
-    `課題Par: <span style="color:#dc2626;">${worstPar.label} (${worstPar.data.diff >= 0 ? '+' : ''}${worstPar.data.diff.toFixed(2)}/H)</span> ｜ 18H換算 <strong>${proj18}</strong>（100: ${fmtGap(gap100)} / 110: ${fmtGap(gap110)}）` +
+    `課題Par: <span style="color:#dc2626;">${worstPar.label} (${worstPar.data.diff >= 0 ? '+' : ''}${worstPar.data.diff.toFixed(1)}/H)</span> ｜ 18H換算 <strong>${proj18}</strong>（100: ${fmtGap(gap100)} / 110: ${fmtGap(gap110)}）` +
     puttDiagTxt;
 }
 
@@ -3242,10 +3256,10 @@ function renderHeaderAndAnalytics() {
     document.getElementById("hdrPred").textContent = "-";
     document.getElementById("hdrRange").textContent = "-";
   }
-  document.getElementById("hdrPutt").textContent = activeMetrics.avgPutt !== null ? activeMetrics.avgPutt.toFixed(2) : "-";
+  document.getElementById("hdrPutt").textContent = activeMetrics.avgPutt !== null ? activeMetrics.avgPutt.toFixed(1) : "-";
   if (activeMetrics.puttDiffAvg !== null) {
     const sign = activeMetrics.puttDiffAvg > 0 ? "+" : "";
-    document.getElementById("hdrPuttDiff").textContent = `目標差 ${sign}${activeMetrics.puttDiffAvg.toFixed(2)}`;
+    document.getElementById("hdrPuttDiff").textContent = `目標差 ${sign}${activeMetrics.puttDiffAvg.toFixed(1)}`;
   } else {
     document.getElementById("hdrPuttDiff").textContent = "目標差 -";
   }
@@ -3330,9 +3344,9 @@ function renderHeaderAndAnalytics() {
       document.getElementById("aggAvgScore").textContent = "-";
       document.getElementById("aggBestScore").textContent = "18Hデータなし";
     }
-    document.getElementById("aggAvgPutt").textContent = m.avgPutt !== null ? m.avgPutt.toFixed(2) : "-";
+    document.getElementById("aggAvgPutt").textContent = m.avgPutt !== null ? m.avgPutt.toFixed(1) : "-";
     document.getElementById("aggPuttSub").textContent = m.puttDiffAvg !== null
-      ? `目標差 ${m.puttDiffAvg > 0 ? '+' : ''}${m.puttDiffAvg.toFixed(2)}`
+      ? `目標差 ${m.puttDiffAvg > 0 ? '+' : ''}${m.puttDiffAvg.toFixed(1)}`
       : "-";
   }
 
@@ -3360,34 +3374,39 @@ function renderDistChart(bins, totalPlayed, holesAll) {
   syncHelp("dist", gmode);
   let labels = ["アンダー", "パー", "ボギー", "ダボ", "トリ", "+4～"];
   let colors = ["#0284c7", "#0f766e", "#65a30d", "#d97706", "#ea580c", "#dc2626"];
+  // 乗るまでの打数 = 打数 − パット数（パー基準：パーオン=Par−2打で乗った）
+  const scoreBins = bins.slice(), scoreN = totalPlayed;
+  const greenBins = new Array(6).fill(0); let greenN = 0;
+  (holesAll || []).forEach(h => {
+    if (h.strokes === null || h.putts === null) return;
+    const on = Math.max(1, h.strokes - h.putts);
+    greenBins[Math.min(5, Math.max(0, on - (h.par - 2) + 1))]++; greenN++;
+  });
   if (gmode) {
-    // 乗るまでの打数 = 打数 − パット数（パー基準：パーオン=Par−2打で乗った）
     labels = ["バーディオン", "パーオン", "ボギーオン", "ダボオン", "トリオン", "4オン〜"];
-    bins = new Array(6).fill(0); totalPlayed = 0;
-    (holesAll || []).forEach(h => {
-      if (h.strokes === null || h.putts === null) return;
-      const on = Math.max(1, h.strokes - h.putts);
-      bins[Math.min(5, Math.max(0, on - (h.par - 2) + 1))]++; totalPlayed++;
-    });
+    bins = greenBins; totalPlayed = greenN;
   }
-  const maxVal = Math.max(4, ...bins);
+  // 縦軸は割合。表示中の分布の最大値に合わせて決める
+  const maxPct = Math.max(0, ...bins.map(c => totalPlayed ? c / totalPlayed : 0)) * 100;
+  const top = Math.max(20, Math.ceil(maxPct / 10) * 10);
+  const tickStep = top <= 40 ? 10 : 20;
   const w = 360, h = 190;
-  const padL = 24, padR = 12, padT = 26, padB = 32;
+  const padL = 30, padR = 12, padT = 26, padB = 32;
   const plotW = w - padL - padR;
   const plotH = h - padT - padB;
   const step = plotW / labels.length;
   const barW = step * 0.56;
 
   let out = "";
-  for (let g = 0; g <= maxVal; g += Math.ceil(maxVal / 4)) {
-    const y = padT + plotH - (g / maxVal) * plotH;
+  for (let g = 0; g <= top; g += tickStep) {
+    const y = padT + plotH - (g / top) * plotH;
     out += `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#e5e7eb" stroke-width="1"/>`;
-    out += `<text x="${padL - 4}" y="${y + 4}" font-size="10" fill="#9ca3af" text-anchor="end">${g}</text>`;
+    out += `<text x="${padL - 4}" y="${y + 4}" font-size="10" fill="#9ca3af" text-anchor="end">${g}%</text>`;
   }
 
   bins.forEach((cnt, i) => {
     const cx = padL + step * i + step / 2;
-    const barH = (cnt / maxVal) * plotH;
+    const barH = ((totalPlayed > 0 ? cnt / totalPlayed * 100 : 0) / top) * plotH;
     const y = padT + plotH - barH;
     const pct = totalPlayed > 0 ? Math.round((cnt / totalPlayed) * 100) : 0;
 
