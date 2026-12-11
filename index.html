@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<title>Golf Score & Analytics v5.22</title>
+<title>Golf Score & Analytics v5.46</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root {
@@ -190,6 +190,7 @@
   }
   .course-select {
     flex: 1;
+    min-width: 0;
     font-size: 14px;
     font-weight: 800;
     padding: 7px 9px;
@@ -230,6 +231,23 @@
     text-align: center;
     line-height: 1.15;
   }
+  .step-bar { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:10px; }
+  .step-chip { border:1.5px solid #cbd5e1; background:#fff; border-radius:10px; padding:6px 2px; font-size:11px; font-weight:800; color:#475569; line-height:1.25; }
+  .step-chip .sv { display:block; font-size:12px; font-weight:900; color:var(--primary); }
+  .step-chip.todo .sv { color:#d97706; }
+  .step-chip.active { background:var(--primary); border-color:var(--primary); color:#fff; }
+  .step-chip.active .sv { color:#fff; }
+  #stepShot .shot-next { position:sticky; bottom:8px; z-index:5; }
+  #stepShot .card-title { margin-top:8px; margin-bottom:4px; }
+  #stepShot { padding-bottom: 56px; }
+  #stepTee { overflow:hidden; max-height:320px; transition:max-height .22s ease, opacity .22s ease; }
+  #stepTee.collapsed { max-height:0; opacity:0; pointer-events:none; }
+  #stepScore { display:flex; flex-direction:column; min-height:calc(100dvh - 440px); }
+  #stepScore > .nav-actions { margin-top:auto; position:sticky; bottom:8px; z-index:5; }
+  .nodr-btn { display:block; width:55.6%; height:38px; margin:6px auto 2px; border:2px solid #cbd5e1; border-radius:10px; background:#f1f5f9; color:#334155; font-size:13px; font-weight:900; }
+  .hole-btn { position: relative; }
+  .hole-btn.miss::after { content:""; position:absolute; top:3px; right:3px; width:6px; height:6px; border-radius:50%; background:#f59e0b; }
+  #advToggle.on { background:#f0fdfa; border-color:#99f6e4; color:var(--primary); }
   .hole-btn.done { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
   .hole-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
   .hole-btn .mini {
@@ -370,7 +388,7 @@
 
   .nav-actions {
     display: grid;
-    grid-template-columns: 1fr 2fr;
+    grid-template-columns: 1fr;
     gap: 10px;
     margin-top: 12px;
   }
@@ -537,7 +555,11 @@
   }
   .modal-card h3 { margin: 0 0 6px 0; font-size: 17px; }
   .modal-card p { margin: 0 0 10px 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+  input[type="date"] { -webkit-appearance: none; appearance: none; box-sizing: border-box; min-width: 0; max-width: 100%; min-height: 40px; }
+  input[type="date"]::-webkit-date-and-time-value { text-align: left; }
   .field-inp {
+    box-sizing: border-box;
+    max-width: 100%;
     width: 100%;
     padding: 10px 12px;
     border-radius: 8px;
@@ -673,7 +695,7 @@
 
 <header>
   <div class="header-top">
-    <span class="ver-badge">v5.22</span>
+    <span class="ver-badge">v5.46</span>
     <div class="top-tabs">
       <button class="top-tab-btn active" id="tabBtnInput" onclick="switchTab('input')">入力</button>
       <button class="top-tab-btn" id="tabBtnAnalytics" onclick="switchTab('analytics')">分析</button>
@@ -711,7 +733,8 @@
     <div class="card" style="padding:10px;">
       <div class="course-bar">
         <select id="courseSelect" class="course-select" onchange="changeCourse(this.value)"></select>
-        <button onclick="addCustomCourse()" class="clear-link" style="font-size:12px;padding:6px 10px;">+コース</button>
+        <button onclick="addCustomCourse()" class="clear-link" style="font-size:12px;padding:6px 10px;flex-shrink:0;white-space:nowrap;">+コース</button>
+        <button id="advToggle" onclick="toggleAdvanced()" class="clear-link" style="font-size:12px;padding:6px 10px;flex-shrink:0;white-space:nowrap;">ショット</button>
       </div>
       <div class="half-row">
         <div class="half-tag">OUT</div>
@@ -737,6 +760,41 @@
         </div>
       </div>
 
+      <div id="stepBar" class="step-bar"></div>
+      <div id="stepShot">
+      <div id="stepTee">
+      <div class="card-title">
+        <span>ティーショット</span>
+        <span id="teeSelectedLabel" style="font-size:12px;color:var(--primary);font-weight:900;">－</span>
+      </div>
+      <div class="fan-wrap" style="margin-bottom:2px;">
+        <svg id="fanTeeSvg" class="fan-svg" viewBox="0 0 360 140"></svg>
+      </div>
+      <button id="noDrBtn" class="nodr-btn" onclick="setField('tee','no_dr')">DR不使用</button>
+
+      </div>
+      <div id="stepGreen">
+      <div class="card-title">
+        <span>1stパット距離</span>
+        <span id="puttSelectedLabel" style="font-size:12px;color:var(--primary);font-weight:900;">－</span>
+      </div>
+      <div class="fan-wrap">
+        <svg id="firstPuttSvg" class="putt-svg" viewBox="0 0 360 144"></svg>
+      </div>
+
+      </div>
+      <div class="nav-actions shot-next"><button class="action-btn btn-next" onclick="setStep('score')">スコアへ →</button></div>
+      </div>
+      <div id="stepScore">
+      <div class="card-title"><span>パット</span></div>
+      <div class="pm-box">
+        <button class="pm-btn" onclick="adjustPutts(-1)">－</button>
+        <div class="pm-display" id="puttDisplayBox">
+          <div class="pm-main-val" id="puttMainVal">-</div>
+        </div>
+        <button class="pm-btn" onclick="adjustPutts(1)">＋</button>
+      </div>
+
       <div class="card-title"><span>打数</span></div>
       <div class="pm-box">
         <button class="pm-btn" onclick="adjustStrokes(-1)">－</button>
@@ -747,34 +805,12 @@
         <button class="pm-btn" onclick="adjustStrokes(1)">＋</button>
       </div>
 
-      <div class="card-title"><span>パット</span></div>
-      <div class="pm-box">
-        <button class="pm-btn" onclick="adjustPutts(-1)">－</button>
-        <div class="pm-display" id="puttDisplayBox">
-          <div class="pm-main-val" id="puttMainVal">-</div>
-        </div>
-        <button class="pm-btn" onclick="adjustPutts(1)">＋</button>
+      <div id="roundMemoWrap" style="display:none;margin-bottom:8px;">
+        <textarea id="roundMemoInput" class="field-inp" rows="2" placeholder="メモ（天気・地面・気づき）" oninput="updateCurrentMeta()"></textarea>
       </div>
-
-      <div class="card-title">
-        <span>1stパット距離</span>
-        <span id="puttSelectedLabel" style="font-size:12px;color:var(--primary);font-weight:900;">未選択</span>
-      </div>
-      <div class="fan-wrap">
-        <svg id="firstPuttSvg" class="putt-svg" viewBox="0 0 360 144"></svg>
-      </div>
-
-      <div class="card-title">
-        <span>ティーショット</span>
-        <span id="teeSelectedLabel" style="font-size:12px;color:var(--primary);font-weight:900;">未選択</span>
-      </div>
-      <div class="fan-wrap" style="margin-bottom:2px;">
-        <svg id="fanTeeSvg" class="fan-svg" viewBox="0 0 360 198"></svg>
-      </div>
-
       <div class="nav-actions">
-        <button class="action-btn btn-undo" onclick="undoLast()">戻る</button>
         <button class="action-btn btn-next" id="nextHoleBtn" onclick="nextHole()">次へ →</button>
+      </div>
       </div>
     </div>
 
@@ -891,18 +927,18 @@
       <div id="paceGapSummary" style="font-size:11.5px;font-weight:800;color:#334155;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:7px 10px;margin-top:6px;line-height:1.45;"></div></div>
     </div>
 
-    <div class="card">
+    <div class="card" id="puttDistCard">
       <div class="card-title"><span>距離別パット分析</span><div class="mode-pills"><button class="mode-pill-btn" id="puttModeCountBtn" onclick="setPuttMode('count')">回数</button><button class="mode-pill-btn" id="puttModeDiffBtn" onclick="setPuttMode('diff')">パット数</button></div></div>
-      <div class="chart-wrap"><svg id="puttGreenSvg" viewBox="0 0 360 126" style="width:100%;height:auto"></svg></div>
+      <div class="chart-wrap"><svg id="puttGreenSvg" viewBox="0 0 360 140" style="width:100%;height:auto"></svg></div>
     </div>
 
     <!-- Priority 4 (Auxiliary): Tee Shot Breakdown & Heatmap -->
-    <div class="card">
+    <div class="card" id="teeFanCard">
       <div class="card-title">
         <span id="fanHeatmapTitle">ティーショット別スコア（回数・%）</span><div class="mode-pills"><button class="mode-pill-btn" id="fanModeCountBtn" onclick="setFanMode('count')">回数</button><button class="mode-pill-btn" id="fanModeDiffBtn" onclick="setFanMode('avg_diff')">打数</button></div>
       </div>
       <div class="fan-wrap" style="margin-bottom:0;">
-        <svg id="fanHeatmapSvg" class="fan-svg" viewBox="0 0 360 202"></svg>
+        <svg id="fanHeatmapSvg" class="fan-svg" viewBox="0 0 360 186"></svg>
       </div>
     </div>
 
@@ -919,10 +955,8 @@
         </label>
       </div>
       <input id="roundDateInput" class="field-inp" type="date" onchange="updateCurrentMeta()">
-      <textarea id="roundMemoInput" class="field-inp" rows="2" placeholder="メモ（天気・地面・気づき）" oninput="updateCurrentMeta()"></textarea>
       <div class="btn-grid-2">
-        <button class="action-btn" style="background:var(--primary);color:#fff;" onclick="saveRoundToHistory()">履歴に保存</button>
-        <button class="action-btn btn-undo" onclick="startNewRound()">新規リセット</button>
+        <button class="action-btn btn-undo" style="grid-column:1/-1;" onclick="startNewRound()">新規リセット</button>
       </div>
       <div id="liveRoundQuickBox" style="margin-top:10px;padding-top:10px;border-top:1px solid #e5e7eb;display:none;"></div>
     </div>
@@ -943,10 +977,10 @@
 
     <div class="card">
       <div class="card-title">
-        <span>ラウンド履歴</span>
-        <span style="display:flex;gap:6px;align-items:center;">
-          <button class="cm-btn" onclick="openCourseManager()">コース整理</button>
-          <select id="filterCourse" onchange="renderHistory()" style="font-size:12px;padding:4px;border-radius:6px;">
+        <span style="white-space:nowrap;flex-shrink:0;">ラウンド履歴</span>
+        <span style="display:flex;gap:6px;align-items:center;min-width:0;">
+          <button class="cm-btn" style="flex-shrink:0;" onclick="openCourseManager()">コース整理</button>
+          <select id="filterCourse" onchange="renderHistory()" style="font-size:12px;padding:4px;border-radius:6px;min-width:0;max-width:120px;">
             <option value="ALL">全コース</option>
           </select>
         </span>
@@ -2008,9 +2042,9 @@ const TEE_LABELS = {
 };
 
 const FIRST_PUTT_LABELS = {
-  near: "-2m (目標 1)",
-  mid: "2-8m (目標 2)",
-  far: "8m- (目標 3)"
+  near: "ショート",
+  mid: "ミドル",
+  far: "ロング"
 };
 
 function learnedPars(courseName) {
@@ -2281,6 +2315,7 @@ function createDemoState() {
     fanHeatmapMode: "count",
     parAnalysisMode: "total",
     distMode: "score",
+    advancedInput: true,
     analyticsScopeTarget: "round",
     analyticsScopePeriod: "all",
     trendMetric: "score",
@@ -2341,6 +2376,7 @@ function loadState() {
       if (!state.fanHeatmapMode) state.fanHeatmapMode = "count";
       if (!state.parAnalysisMode) state.parAnalysisMode = "total";
       if (!state.distMode) state.distMode = "score";
+      if (typeof state.advancedInput !== "boolean") state.advancedInput = true;
       if (!Array.isArray(state.deletedCourses)) state.deletedCourses = [];
       if (!state.coursePars || typeof state.coursePars !== "object") state.coursePars = {};
       if (!state.courseAlias || typeof state.courseAlias !== "object") state.courseAlias = {};
@@ -2433,7 +2469,6 @@ function initCourseSelect() {
   const filter = document.getElementById("filterCourse");
   const active = getActiveRound();
   sel.innerHTML = "";
-  filter.innerHTML = '<option value="ALL">全コース</option>';
   const listCourses = [...state.courses];
   if (active.course && !listCourses.includes(active.course)) {
     listCourses.unshift(active.course);
@@ -2444,12 +2479,18 @@ function initCourseSelect() {
     opt.textContent = c;
     if (c === active.course) opt.selected = true;
     sel.appendChild(opt);
-
-    const opt2 = document.createElement("option");
-    opt2.value = c;
-    opt2.textContent = c;
-    filter.appendChild(opt2);
   });
+  refreshCourseFilter();
+}
+
+function refreshCourseFilter() {
+  const filter = document.getElementById("filterCourse");
+  if (!filter) return;
+  const prev = filter.value;
+  const used = new Set(state.history.map(r => r.course).filter(Boolean));
+  const ordered = [...state.courses.filter(c => used.has(c)), ...[...used].filter(c => !state.courses.includes(c))];
+  filter.innerHTML = '<option value="ALL">全コース</option>' + ordered.map(c => `<option value="${String(c).replace(/"/g, "&quot;")}">${String(c).replace(/</g, "&lt;")}</option>`).join("");
+  filter.value = ordered.includes(prev) ? prev : "ALL";
 }
 
 function changeCourse(val) {
@@ -2466,7 +2507,7 @@ function changeCourse(val) {
 }
 
 function addCustomCourse() {
-  const name = prompt("コース名を入力（標準Par 4）");
+  const name = prompt("コース名を入力");
   if (!name || !name.trim()) return;
   const trimmed = resolveCourseName(name);
   registerCourse(trimmed, true);
@@ -2582,8 +2623,10 @@ function nextHole() {
     state.curHoleIdx++;
     persistActiveIfNotReview();
     renderInput();
-  } else {
-    switchTab('analytics');
+  } else if (reviewDraft !== null) {
+    saveEditedHistory();
+  } else if (sharedViewRound === null) {
+    saveRoundToHistory();
   }
 }
 
@@ -2616,68 +2659,55 @@ function ringSectorPath(cx, cy, rIn, rOut, a1, a2) {
    - Cup/pin anchored on the left; large thumb-sized tap zones expand to the right
    - Each zone accommodates a generous thumb circle (>= 84px+ horizontal span)
    ========================================================================== */
+function superPts(cx, cy, a, b, n) {
+  const p = [], N = 96;
+  for (let i = 0; i < N; i++) {
+    const t = 2 * Math.PI * i / N, c = Math.cos(t), sn = Math.sin(t);
+    p.push((cx + a * Math.sign(c) * Math.pow(Math.abs(c), 2 / n)).toFixed(1) + "," + (cy + b * Math.sign(sn) * Math.pow(Math.abs(sn), 2 / n)).toFixed(1));
+  }
+  return p.join(" ");
+}
+
 function renderFirstPuttGreenSelector(selectedVal) {
   const svg = document.getElementById("firstPuttSvg");
-  const cy = 72;
-
-  // Outer green circle (8m-): cx=180, rx=172, ry=66 (spans x=8 to x=352)
-  // Middle eccentric circle (2-8m): cx=128, rx=120, ry=55 (spans x=8 to x=248 -> 104px right-side width for 8m-)
-  // Inner eccentric circle (-2m): cx=76, rx=68, ry=42 (spans x=8 to x=144 -> 104px right-side width for 2-8m, 136px width for -2m)
-  const isFar = selectedVal === "far";
-  const isMid = selectedVal === "mid";
-  const isNear = selectedVal === "near";
-
-  const farFill  = isFar  ? "#0f766e" : "#ecfdf5";
-  const midFill  = isMid  ? "#0f766e" : "#e2f5ee";
-  const nearFill = isNear ? "#0f766e" : "#d1fae5";
-
-  const farTxt  = isFar  ? "#ffffff" : "#065f46";
-  const midTxt  = isMid  ? "#ffffff" : "#065f46";
+  const H = 144, cy = 72, n = 3;
+  const isFar = selectedVal === "far", isMid = selectedVal === "mid", isNear = selectedVal === "near";
+  const SEL = "#0f766e";
+  const farFill = isFar ? SEL : "#f2fdf6";
+  const midFill = isMid ? SEL : "#e0f6ea";
+  const nearFill = isNear ? SEL : "#c9f0dc";
+  const farTxt = isFar ? "#ffffff" : "#065f46";
+  const midTxt = isMid ? "#ffffff" : "#065f46";
   const nearTxt = isNear ? "#ffffff" : "#065f46";
-
-  const farSub  = isFar  ? "rgba(255,255,255,0.92)" : "#475569";
-  const midSub  = isMid  ? "rgba(255,255,255,0.92)" : "#475569";
+  const farSub = isFar ? "rgba(255,255,255,0.92)" : "#475569";
+  const midSub = isMid ? "rgba(255,255,255,0.92)" : "#475569";
   const nearSub = isNear ? "rgba(255,255,255,0.92)" : "#047857";
-
-  const flagColor = isNear ? "#fde047" : "#0f766e";
-
-  svg.innerHTML = `
-    <!-- Outer Zone: 8m- (目標 3) — Full Circular Green Silhouette -->
-    <ellipse class="putt-zone" cx="180" cy="${cy}" rx="172" ry="66"
-      fill="${farFill}" stroke="#cbd5e1" stroke-width="2"
-      onclick="setField('firstPutt','far')"/>
-
-    <!-- Middle Zone: 2-8m (目標 2) — Eccentric Circle Shifted Left -->
-    <ellipse class="putt-zone" cx="128" cy="${cy}" rx="120" ry="55"
-      fill="${midFill}" stroke="#cbd5e1" stroke-width="2"
-      onclick="setField('firstPutt','mid')"/>
-
-    <!-- Inner Zone: -2m (目標 1) — Eccentric Circle Anchored Left Around Cup -->
-    <ellipse class="putt-zone" cx="76" cy="${cy}" rx="68" ry="42"
-      fill="${nearFill}" stroke="#cbd5e1" stroke-width="2"
-      onclick="setField('firstPutt','near')"/>
-
-    <!-- Cup & Flagstick on Left Side -->
-    <ellipse cx="34" cy="${cy + 10}" rx="5.5" ry="2.8" fill="#1e293b" pointer-events="none"/>
-    <line x1="34" y1="${cy + 10}" x2="34" y2="${cy - 16}"
-      stroke="${flagColor}" stroke-width="2.2" stroke-linecap="round" pointer-events="none"/>
-    <polygon points="34,${cy - 16} 49,${cy - 10.5} 34,${cy - 5}"
-      fill="${flagColor}" pointer-events="none"/>
-
-    <!-- Zone Labels Centered in Each Large Right-Hand Thumb Zone -->
-    <text class="putt-lbl" x="88" y="${cy - 7}" font-size="14" fill="${nearTxt}">-2m</text>
-    <text class="putt-sub" x="88" y="${cy + 10}" font-size="10" fill="${nearSub}">目標 1</text>
-
-    <text class="putt-lbl" x="196" y="${cy - 7}" font-size="14" fill="${midTxt}">2-8m</text>
-    <text class="putt-sub" x="196" y="${cy + 10}" font-size="10" fill="${midSub}">目標 2</text>
-
-    <text class="putt-lbl" x="300" y="${cy - 7}" font-size="14" fill="${farTxt}">8m-</text>
-    <text class="putt-sub" x="300" y="${cy + 10}" font-size="10" fill="${farSub}">目標 3</text>
+  const flagColor = isNear ? "#fde047" : SEL;
+  const stk = "#8fd5b3";
+  const inner = `
+        <defs><pattern id="puttTurf" width="24" height="24" patternUnits="userSpaceOnUse"><rect width="12" height="24" fill="#ffffff" fill-opacity="0.16"/></pattern></defs>
+    <rect width="360" height="${H}" fill="#a9d8a0"/>
+    <rect width="360" height="${H}" fill="url(#puttTurf)" pointer-events="none"/>
+    <polygon class="putt-zone" points="${superPts(180, cy, 160, 62, n)}" fill="${farFill}" stroke="${stk}" stroke-width="1.5" onclick="setField('firstPutt','far')"/>
+    <polygon class="putt-zone" points="${superPts(140, cy, 110, 46, n)}" fill="${midFill}" stroke="${stk}" stroke-width="1.5" onclick="setField('firstPutt','mid')"/>
+    <polygon class="putt-zone" points="${superPts(112, cy, 70, 34, n)}" fill="${nearFill}" stroke="${stk}" stroke-width="1.5" onclick="setField('firstPutt','near')"/>
+    <g pointer-events="none">
+      <ellipse cx="84" cy="${cy + 11}" rx="6" ry="2.8" fill="#1e293b"/>
+      <line x1="84" y1="${cy + 11}" x2="84" y2="${cy - 17}" stroke="${flagColor}" stroke-width="2.2" stroke-linecap="round"/>
+      <polygon points="84,${cy - 17} 99,${cy - 11.5} 84,${cy - 6}" fill="${flagColor}"/>
+    </g>
+    <text class="putt-lbl" x="142" y="${cy - 7}" font-size="14" fill="${nearTxt}">ショート</text>
+    <text class="putt-sub" x="142" y="${cy + 10}" font-size="10" fill="${nearSub}">〜2m</text>
+    <text class="putt-lbl" x="216" y="${cy - 7}" font-size="14" fill="${midTxt}">ミドル</text>
+    <text class="putt-sub" x="216" y="${cy + 10}" font-size="10" fill="${midSub}">2〜8m</text>
+    <text class="putt-lbl" x="296" y="${cy - 7}" font-size="14" fill="${farTxt}">ロング</text>
+    <text class="putt-sub" x="296" y="${cy + 10}" font-size="10" fill="${farSub}">8m〜</text>
   `;
+  svg.innerHTML = teeFrame("puttClip", inner, H);
 
   document.getElementById("puttSelectedLabel").textContent = selectedVal
     ? (FIRST_PUTT_LABELS[selectedVal] || selectedVal)
-    : "未選択";
+    : "－";
 }
 
 function normalizeTeeKey(t) {
@@ -2686,45 +2716,54 @@ function normalizeTeeKey(t) {
   return t;
 }
 
+const TEE_POLY = {
+  left_ob: "0,0 72,0 100,140 0,140",
+  left_rough: "72,0 144,0 150,140 100,140",
+  dr_fw: "144,0 216,0 210,140 150,140",
+  right_rough: "216,0 288,0 260,140 210,140",
+  right_ob: "288,0 360,0 360,140 260,140",
+  dr_duff: "80,140 116,96 244,96 280,140"
+};
+const TEE_ZONES = [
+  { val: "left_ob",     label: "左OB",   x: 36,  fill: "#fee2e2", sel: "#dc2626", txt: "#991b1b" },
+  { val: "left_rough",  label: "左ラフ", x: 112, fill: "#dcfce7", sel: "#16a34a", txt: "#166534" },
+  { val: "dr_fw",       label: "FW",     x: 180, fill: "#bbf7d0", sel: "#0f766e", txt: "#065f46" },
+  { val: "right_rough", label: "右ラフ", x: 248, fill: "#dcfce7", sel: "#16a34a", txt: "#166534" },
+  { val: "right_ob",    label: "右OB",   x: 324, fill: "#fee2e2", sel: "#dc2626", txt: "#991b1b" }
+];
+
+function teeFrame(id, inner, H) {
+  H = H || 140;
+  return `<defs><clipPath id="${id}"><rect x="1" y="1" width="358" height="${H - 2}" rx="10"/></clipPath></defs><rect x="1" y="1" width="358" height="${H - 2}" rx="10" fill="#f8fafc"/><g clip-path="url(#${id})">${inner}</g><rect x="1" y="1" width="358" height="${H - 2}" rx="10" fill="none" stroke="#cbd5e1" stroke-width="2"/>`;
+}
+
+function teeMarks(withFlag) {
+  return '<g pointer-events="none">' + (withFlag ? '<line x1="180" y1="10" x2="180" y2="30" stroke="#0f766e" stroke-width="2.2" stroke-linecap="round"/><polygon points="180,10 194,15.5 180,21" fill="#0f766e"/>' : '') + '<ellipse cx="180" cy="133" rx="16" ry="4.5" fill="#86b36b"/><line x1="180" y1="126" x2="180" y2="133" stroke="#64748b" stroke-width="2.2" stroke-linecap="round"/><circle cx="180" cy="121" r="5" fill="#fff" stroke="#64748b" stroke-width="1.5"/></g>';
+}
+
 function renderFanTeeSelector(selectedVal) {
   const svg = document.getElementById("fanTeeSvg");
-  const cx = 180, cy = 188;
-  const rCenter = 48;
-  const rInner = 94;
-  const rOuter = 178;
   const normVal = normalizeTeeKey(selectedVal);
-
-  const outerZones = [
-    { val: "left_ob",     label: "左OB",   a1: 185, a2: 219, fill: "#fee2e2", selFill: "#dc2626", txt: "#991b1b" },
-    { val: "left_rough",  label: "左ラフ", a1: 219, a2: 253, fill: "#dcfce7", selFill: "#16a34a", txt: "#166534" },
-    { val: "dr_fw",       label: "FW",     a1: 253, a2: 287, fill: "#bbf7d0", selFill: "#0f766e", txt: "#065f46" },
-    { val: "right_rough", label: "右ラフ", a1: 287, a2: 321, fill: "#dcfce7", selFill: "#16a34a", txt: "#166534" },
-    { val: "right_ob",    label: "右OB",   a1: 321, a2: 355, fill: "#fee2e2", selFill: "#dc2626", txt: "#991b1b" }
-  ];
-
-  let out = "";
-  outerZones.forEach(z => {
-    const isSel = normVal === z.val;
-    const d = ringSectorPath(cx, cy, rInner, rOuter, z.a1, z.a2);
-    const midA = (z.a1 + z.a2) / 2;
-    const lp = polarToXY(cx, cy, (rInner + rOuter) / 2 + 2, midA);
-    out += `<path class="fan-seg" d="${d}" fill="${isSel ? z.selFill : z.fill}" stroke="#cbd5e1" stroke-width="2" onclick="setField('tee','${z.val}')"/>`;
-    out += `<text class="fan-lbl" x="${lp.x.toFixed(1)}" y="${lp.y.toFixed(1)}" font-size="13" fill="${isSel ? '#ffffff' : z.txt}">${z.label}</text>`;
+  let out = `<defs><pattern id="teeFwStripe" width="24" height="24" patternUnits="userSpaceOnUse"><rect width="12" height="24" fill="#000000" fill-opacity="0.05"/></pattern></defs>`;
+  TEE_ZONES.forEach(z => {
+    const on = normVal === z.val;
+    out += `<polygon class="fan-seg" points="${TEE_POLY[z.val]}" fill="${on ? z.sel : z.fill}" stroke="#cbd5e1" stroke-width="2" onclick="setField('tee','${z.val}')"/>`;
+    if (z.val === "dr_fw" && !on) out += `<polygon points="${TEE_POLY[z.val]}" fill="url(#teeFwStripe)" pointer-events="none"/>`;
+    out += `<text class="fan-lbl" x="${z.x}" y="52" font-size="13" fill="${on ? "#ffffff" : z.txt}">${z.label}</text>`;
   });
-
-  const isDuff = normVal === "dr_duff";
-  const duffPath = ringSectorPath(cx, cy, rCenter, rInner, 185, 355);
-  const duffPos = polarToXY(cx, cy, (rCenter + rInner) / 2, 270);
-  out += `<path class="fan-seg" d="${duffPath}" fill="${isDuff ? '#d97706' : '#fef3c7'}" stroke="#cbd5e1" stroke-width="2" onclick="setField('tee','dr_duff')"/>`;
-  out += `<text class="fan-lbl" x="${duffPos.x.toFixed(1)}" y="${duffPos.y.toFixed(1)}" font-size="13" fill="${isDuff ? '#ffffff' : '#92400e'}">チョロ</text>`;
-
-  const isNoDr = normVal === "no_dr";
-  const hubPath = ringSectorPath(cx, cy, 0, rCenter, 180, 360);
-  out += `<path class="fan-seg" d="${hubPath}" fill="${isNoDr ? '#1e293b' : '#f1f5f9'}" stroke="#cbd5e1" stroke-width="2" onclick="setField('tee','no_dr')"/>`;
-  out += `<text class="fan-lbl" x="${cx}" y="${cy - 18}" font-size="11" fill="${isNoDr ? '#ffffff' : '#334155'}">DR不使用</text>`;
-
-  svg.innerHTML = out;
-  document.getElementById("teeSelectedLabel").textContent = selectedVal ? (TEE_LABELS[selectedVal] || selectedVal) : "未選択";
+  const duff = normVal === "dr_duff";
+  out += `<polygon class="fan-seg" points="${TEE_POLY.dr_duff}" fill="${duff ? "#d97706" : "#fef3c7"}" stroke="#cbd5e1" stroke-width="2" onclick="setField('tee','dr_duff')"/>`;
+  out += `<text class="fan-lbl" x="180" y="108" font-size="12" fill="${duff ? "#ffffff" : "#92400e"}">チョロ</text>`;
+  out += teeMarks(true);
+  svg.innerHTML = teeFrame("teeClip", out, 140);
+  document.getElementById("teeSelectedLabel").textContent = selectedVal ? (TEE_LABELS[selectedVal] || selectedVal) : "－";
+  const nd = document.getElementById("noDrBtn");
+  if (nd) {
+    const on = normVal === "no_dr";
+    nd.style.background = on ? "#1e293b" : "";
+    nd.style.color = on ? "#ffffff" : "";
+    nd.style.borderColor = on ? "#1e293b" : "";
+  }
 }
 
 function toggleFanHeatmapMode() {
@@ -2775,22 +2814,26 @@ function renderPuttGreenSummary(holes) {
   const col0 = d => d === null ? "#e2e8f0" : d <= 0.15 ? "#cdeae6" : d <= 0.5 ? "#e1f0c6" : d <= 0.9 ? "#fde3b3" : d <= 1.3 ? "#fbcaa6" : "#f6b5b0";
   const col = k => mode === "count" ? getCountHeatColor(st[k].n, mx) : col0(st[k].d);
   const dt = k => st[k].d === null ? "-" : (st[k].d > 0 ? "+" : "") + st[k].d.toFixed(1);
-  const cy = 62;
+  const cy = 70;
   const z = (k, x, lbl) => {
     let big, sub = "";
     if (mode === "count") { big = st[k].n + "回"; sub = (tot ? Math.round(st[k].n / tot * 100) : 0) + "%"; }
     else { big = st[k].p === null ? "-" : st[k].p.toFixed(1); sub = st[k].d === null ? "" : "(" + dt(k) + ")"; }
-    return `<text x="${x}" y="${cy - 17}" font-size="10" fill="#475569" text-anchor="middle">${lbl}</text><text x="${x}" y="${cy + 8}" font-size="22" font-weight="900" fill="#14281f" text-anchor="middle">${big}</text><text x="${x}" y="${cy + 26}" font-size="13" font-weight="800" fill="#14281f" text-anchor="middle">${sub}</text>`;
+    const dark = col(k) === "#0d9488";
+    return `<text x="${x}" y="${cy - 17}" font-size="9" fill="${dark ? "#ecfeff" : "#475569"}" text-anchor="middle">${lbl}</text><text x="${x}" y="${cy + 8}" font-size="22" font-weight="900" fill="${dark ? "#ffffff" : "#14281f"}" text-anchor="middle">${big}</text><text x="${x}" y="${cy + 26}" font-size="13" font-weight="800" fill="${dark ? "#ffffff" : "#14281f"}" text-anchor="middle">${sub}</text>`;
   };
   svg.innerHTML = `
-    <ellipse cx="180" cy="${cy}" rx="172" ry="58" fill="${col("far")}" stroke="#cbd5e1" stroke-width="2"/>
-    <ellipse cx="128" cy="${cy}" rx="120" ry="48" fill="${col("mid")}" stroke="#cbd5e1" stroke-width="2"/>
-    <ellipse cx="76" cy="${cy}" rx="68" ry="37" fill="${col("near")}" stroke="#cbd5e1" stroke-width="2"/>
-    <ellipse cx="34" cy="${cy + 9}" rx="5.5" ry="2.8" fill="#1e293b"/>
-    <line x1="34" y1="${cy + 9}" x2="34" y2="${cy - 14}" stroke="#0f766e" stroke-width="2.2" stroke-linecap="round"/>
-    <polygon points="34,${cy - 14} 47,${cy - 9} 34,${cy - 4}" fill="#0f766e"/>
-    ${z("near", 90, "-2m")}${z("mid", 196, "2-8m")}${z("far", 300, "8m-")}
+    <defs><pattern id="puttNa" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" fill="#eef1f5"/><line x1="0" y1="0" x2="0" y2="9" stroke="#d3d9e1" stroke-width="2"/></pattern></defs>
+    <rect width="360" height="140" fill="url(#puttNa)"/>
+    <polygon points="${superPts(180, cy, 160, 62, 3)}" fill="${col("far")}" stroke="#cbd5e1" stroke-width="2"/>
+    <polygon points="${superPts(140, cy, 110, 46, 3)}" fill="${col("mid")}" stroke="#cbd5e1" stroke-width="2"/>
+    <polygon points="${superPts(112, cy, 70, 34, 3)}" fill="${col("near")}" stroke="#cbd5e1" stroke-width="2"/>
+    <ellipse cx="84" cy="${cy + 11}" rx="6" ry="2.8" fill="#1e293b"/>
+    <line x1="84" y1="${cy + 11}" x2="84" y2="${cy - 17}" stroke="#0f766e" stroke-width="2.2" stroke-linecap="round"/>
+    <polygon points="84,${cy - 17} 99,${cy - 11.5} 84,${cy - 6}" fill="#0f766e"/>
+    ${z("near", 142, "ショート 〜2m")}${z("mid", 222, "ミドル 2〜8m")}${z("far", 300, "ロング 8m〜")}
     `;
+  svg.innerHTML = teeFrame("puttClip2", svg.innerHTML, 140);
   document.getElementById("puttModeDiffBtn").classList.toggle("active", mode !== "count");
   document.getElementById("puttModeCountBtn").classList.toggle("active", mode === "count");
 }
@@ -2798,74 +2841,118 @@ function renderFanHeatmap(holes) {
   const isAvgMode = state.fanHeatmapMode === "avg_diff";
   document.getElementById("fanHeatmapTitle").textContent =
     (isAvgMode ? "ティーショット別スコア" : "ティーショット分布");
-
   const svg = document.getElementById("fanHeatmapSvg");
-  const cx = 180, cy = 192;
-  const rCenter = 46;
-  const rInner = 96;
-  const rOuter = 180;
 
-  const playedWithTee = holes.filter(h => h.strokes !== null && h.tee);
-  const totalTagged = playedWithTee.length;
-
-  const allKeys = ["left_ob", "left_rough", "dr_fw", "right_rough", "right_ob", "dr_duff", "no_dr"];
-  const statsMap = {};
+  const played = holes.filter(h => h.strokes !== null && h.tee);
+  const total = played.length;
+  const keys = ["left_ob", "left_rough", "dr_fw", "right_rough", "right_ob", "dr_duff", "no_dr"];
+  const st = {};
   let maxCnt = 0;
-
-  allKeys.forEach(key => {
-    const matched = playedWithTee.filter(h => normalizeTeeKey(h.tee) === key);
-    const cnt = matched.length;
+  keys.forEach(k => {
+    const m = played.filter(h => normalizeTeeKey(h.tee) === k);
+    const cnt = m.length;
     if (cnt > maxCnt) maxCnt = cnt;
-    const pct = totalTagged > 0 ? Math.round((cnt / totalTagged) * 100) : 0;
-    const avgDiff = cnt > 0
-      ? matched.reduce((acc, h) => acc + (h.strokes - h.par), 0) / cnt
-      : null;
-    statsMap[key] = { cnt, pct, avgDiff };
+    st[k] = { cnt, pct: total > 0 ? Math.round(cnt / total * 100) : 0, avg: cnt > 0 ? m.reduce((a, h) => a + (h.strokes - h.par), 0) / cnt : null };
   });
-
-  const outerZones = [
-    { val: "left_ob",     label: "左OB",   a1: 185, a2: 219, txt: "#991b1b" },
-    { val: "left_rough",  label: "左ラフ", a1: 219, a2: 253, txt: "#166534" },
-    { val: "dr_fw",       label: "FW",     a1: 253, a2: 287, txt: "#065f46" },
-    { val: "right_rough", label: "右ラフ", a1: 287, a2: 321, txt: "#166534" },
-    { val: "right_ob",    label: "右OB",   a1: 321, a2: 355, txt: "#991b1b" }
-  ];
+  const colorOf = k => isAvgMode ? getDiffHeatColor(st[k].avg) : getCountHeatColor(st[k].cnt, maxCnt);
+  const txtOf = (k, dflt) => (!isAvgMode && colorOf(k) === "#0d9488") ? "#ffffff" : dflt;
+  const diffTxt = q => q.avg !== null ? `${q.avg >= 0 ? "+" : ""}${q.avg.toFixed(1)}` : "－";
 
   let out = "";
-  outerZones.forEach(z => {
-    const st = statsMap[z.val];
-    const d = ringSectorPath(cx, cy, rInner, rOuter, z.a1, z.a2);
-    const midA = (z.a1 + z.a2) / 2;
-    const lp = polarToXY(cx, cy, (rInner + rOuter) / 2 + 2, midA);
-    const fill = isAvgMode ? getDiffHeatColor(st.avgDiff) : getCountHeatColor(st.cnt, maxCnt);
-    const dTxt = st.avgDiff !== null ? `${st.avgDiff >= 0 ? "+" : ""}${st.avgDiff.toFixed(1)}` : "-";
-    const valTxt = isAvgMode ? dTxt : `${st.cnt}回(${st.pct}%)`;
-
-    out += `<path d="${d}" fill="${fill}" stroke="#cbd5e1" stroke-width="2"/>`;
-    out += `<text class="fan-lbl" x="${lp.x.toFixed(1)}" y="${(lp.y - 7).toFixed(1)}" font-size="11" fill="${z.txt}">${z.label}</text>`;
-    out += `<text class="fan-sub" x="${lp.x.toFixed(1)}" y="${(lp.y + 11).toFixed(1)}" font-size="13" font-weight="900" fill="#111827">${valTxt}</text>`;
+  TEE_ZONES.forEach(z => {
+    const q = st[z.val];
+    const tc = txtOf(z.val, "#111827");
+    out += `<polygon points="${TEE_POLY[z.val]}" fill="${colorOf(z.val)}" stroke="#cbd5e1" stroke-width="2"/>`;
+    out += `<text class="fan-lbl" x="${z.x}" y="28" font-size="11" fill="${tc}">${z.label}</text>`;
+    if (isAvgMode) {
+      out += `<text class="fan-sub" x="${z.x}" y="52" font-size="15" font-weight="900" fill="${tc}">${diffTxt(q)}</text>`;
+    } else {
+      out += `<text class="fan-sub" x="${z.x}" y="50" font-size="15" font-weight="900" fill="${tc}">${q.pct}%</text>`;
+      out += `<text class="fan-sub" x="${z.x}" y="65" font-size="11" fill="${tc}">${q.cnt}回</text>`;
+    }
   });
-
-  const duffSt = statsMap["dr_duff"];
-  const duffPath = ringSectorPath(cx, cy, rCenter, rInner, 185, 355);
-  const duffPos = polarToXY(cx, cy, (rCenter + rInner) / 2, 270);
-  const duffFill = isAvgMode ? getDiffHeatColor(duffSt.avgDiff) : getCountHeatColor(duffSt.cnt, maxCnt);
-  const duffVal = isAvgMode ? (duffSt.avgDiff !== null ? `${duffSt.avgDiff >= 0 ? "+" : ""}${duffSt.avgDiff.toFixed(1)}` : "-") : `${duffSt.cnt}回(${duffSt.pct}%)`;
-  out += `<path d="${duffPath}" fill="${duffFill}" stroke="#cbd5e1" stroke-width="2"/>`;
-  out += `<text class="fan-lbl" x="${duffPos.x.toFixed(1)}" y="${(duffPos.y - 7).toFixed(1)}" font-size="11" fill="#92400e">チョロ</text>`;
-  out += `<text class="fan-sub" x="${duffPos.x.toFixed(1)}" y="${(duffPos.y + 7).toFixed(1)}" font-size="11" fill="#111827">${duffVal}</text>`;
-
-  const noDrSt = statsMap["no_dr"];
-  const hubPath = ringSectorPath(cx, cy, 0, rCenter, 180, 360);
-  const noDrFill = isAvgMode ? getDiffHeatColor(noDrSt.avgDiff) : getCountHeatColor(noDrSt.cnt, maxCnt);
-  const noDrVal = isAvgMode ? (noDrSt.avgDiff !== null ? `${noDrSt.avgDiff >= 0 ? "+" : ""}${noDrSt.avgDiff.toFixed(1)}` : "-") : `${noDrSt.cnt}回`;
-  out += `<path d="${hubPath}" fill="${noDrFill}" stroke="#cbd5e1" stroke-width="2"/>`;
-  out += `<text class="fan-lbl" x="${cx}" y="${cy - 25}" font-size="10" fill="#334155">DR不使用</text>`;
-  out += `<text class="fan-sub" x="${cx}" y="${cy - 11}" font-size="11" fill="#111827">${noDrVal}</text>`;
-
-  svg.innerHTML = out;
+  const dq = st.dr_duff;
+  const dc = txtOf("dr_duff", "#111827");
+  out += `<polygon points="${TEE_POLY.dr_duff}" fill="${colorOf("dr_duff")}" stroke="#cbd5e1" stroke-width="2"/>`;
+  out += `<text class="fan-lbl" x="180" y="107" font-size="11" fill="${dc}">チョロ ${isAvgMode ? diffTxt(dq) : dq.pct + "%"}</text>`;
+  out += teeMarks(false);
+  const nq = st.no_dr;
+  const nc = txtOf("no_dr", "#111827");
+  let svgOut = teeFrame("teeClip2", out, 140);
+  svgOut += `<rect x="81" y="148" width="198" height="36" rx="10" fill="${colorOf("no_dr")}" stroke="#cbd5e1" stroke-width="2"/>`;
+  svgOut += `<text class="fan-lbl" x="180" y="171" font-size="12" fill="${nc}">DR不使用 ${isAvgMode ? diffTxt(nq) : nq.cnt + "回"}</text>`;
+  svg.innerHTML = svgOut;
   document.getElementById("fanModeCountBtn").classList.toggle("active", !isAvgMode);
   document.getElementById("fanModeDiffBtn").classList.toggle("active", isAvgMode);
+}
+
+let inputStep = null;
+let stepKey = "";
+
+function stepsFor(h) {
+  return state.advancedInput ? ["shot", "score"] : ["score"];
+}
+
+function defaultStep(h) {
+  if (!state.advancedInput || h.strokes !== null) return "score";
+  return "shot";
+}
+
+function setStep(k) { inputStep = k; renderInput(); }
+
+function renderStepBar(h) {
+  const st = stepsFor(h);
+  const key = `${state.curHoleIdx}:${state.advancedInput}`;
+  if (key !== stepKey || !st.includes(inputStep)) { stepKey = key; inputStep = defaultStep(h); }
+  const bar = document.getElementById("stepBar");
+  bar.style.display = state.advancedInput ? "grid" : "none";
+  bar.style.gridTemplateColumns = "repeat(2,1fr)";
+  const teeTxt = (document.getElementById("teeSelectedLabel").textContent || "").trim();
+  const grTxt = (document.getElementById("puttSelectedLabel").textContent || "").split(" (")[0].trim();
+  const parts = [];
+  if (h.par >= 4) parts.push(h.tee ? teeTxt : "－");
+  parts.push(h.firstPutt ? grTxt : "－");
+  const shotTodo = advMissing({ ...h, strokes: 0 }).length > 0;
+  const val = {
+    shot: [parts.join(" ・ "), shotTodo],
+    score: [`${h.strokes === null ? "-" : h.strokes} / ${h.putts === null ? "-" : h.putts}`, false]
+  };
+  const name = { shot: "ショット", score: "スコア" };
+  bar.innerHTML = st.map(k => `<button class="step-chip${inputStep === k ? " active" : ""}${val[k][1] ? " todo" : ""}" onclick="setStep('${k}')">${name[k]}<span class="sv">${val[k][0]}</span></button>`).join("");
+  document.getElementById("stepShot").style.display = inputStep === "shot" ? "" : "none";
+  document.getElementById("stepTee").classList.toggle("collapsed", h.par < 4);
+  document.getElementById("stepGreen").style.display = "";
+  document.getElementById("stepScore").style.display = inputStep === "score" ? "" : "none";
+}
+
+function advMissing(h) {
+  const out = [];
+  if (h.strokes === null) return out;
+  if (h.par >= 4 && !h.tee) out.push("ティー");
+  if (h.putts > 0 && !h.firstPutt) out.push("1stパット");
+  return out;
+}
+
+function hasAdvancedData() {
+  const all = [state.currentRound.holes].concat(state.history.map(r => r.holes || []));
+  return all.some(hs => hs.some(h => h.tee || h.firstPutt));
+}
+
+function applyAdvancedVisibility() {
+  const on = state.advancedInput;
+  const tg = document.getElementById("advToggle");
+  if (tg) tg.classList.toggle("on", on);
+  const show = on || hasAdvancedData();
+  ["puttDistCard", "teeFanCard"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = show ? "" : "none";
+  });
+}
+
+function toggleAdvanced() {
+  state.advancedInput = !state.advancedInput;
+  saveState();
+  renderAll();
 }
 
 function renderHoleGrid() {
@@ -2880,7 +2967,8 @@ function renderHoleGrid() {
     totalPar += h.par;
     const btn = document.createElement("button");
     const isDone = h.strokes !== null;
-    btn.className = "hole-btn" + (isDone ? " done" : "") + (idx === state.curHoleIdx ? " active" : "");
+    const miss = state.advancedInput && advMissing(h).length > 0 && sharedViewRound === null;
+    btn.className = "hole-btn" + (isDone ? " done" : "") + (miss ? " miss" : "") + (idx === state.curHoleIdx ? " active" : "");
     if (isDone) {
       btn.innerHTML = `${h.hole}H<span class="mini">${h.strokes}</span>`;
     } else {
@@ -2938,15 +3026,20 @@ function renderInput() {
 
   renderFirstPuttGreenSelector(h.firstPutt);
   renderFanTeeSelector(h.tee);
+  renderStepBar(h);
 
   const nextBtn = document.getElementById("nextHoleBtn");
   if (state.curHoleIdx === 17) {
-    nextBtn.textContent = "確定・分析へ";
+    nextBtn.textContent = "保存";
     nextBtn.classList.add("finalize");
+    nextBtn.style.display = sharedViewRound !== null ? "none" : "";
   } else {
-    nextBtn.textContent = "次へ →";
+    nextBtn.textContent = `${state.curHoleIdx + 2}Hへ →`;
     nextBtn.classList.remove("finalize");
+    nextBtn.style.display = "";
   }
+  const memoWrap = document.getElementById("roundMemoWrap");
+  if (memoWrap) memoWrap.style.display = (state.curHoleIdx === 17 && !isReviewMode()) ? "block" : "none";
 
   const revBar = document.getElementById("reviewBar");
   const editCard = document.getElementById("editSaveCard");
@@ -3321,9 +3414,9 @@ function renderFirstPuttAnalysisChart(holes, m) {
   const summaryEl = document.getElementById("paceGapSummary");
 
   const zones = [
-    { key: "near", label: "-2m",  target: 1 },
-    { key: "mid",  label: "2-8m", target: 2 },
-    { key: "far",  label: "8m-",  target: 3 }
+    { key: "near", label: "ショート",  target: 1 },
+    { key: "mid",  label: "ミドル", target: 2 },
+    { key: "far",  label: "ロング",  target: 3 }
   ];
 
   const tagged = holes.filter(h => h.putts !== null && h.firstPutt && zones.some(z => z.key === h.firstPutt));
@@ -3352,7 +3445,7 @@ function renderFirstPuttAnalysisChart(holes, m) {
     const span = maxAxis - minAxis;
 
     const w = 360, h = 156;
-    const padL = 46, padR = 68, padT = 20, padB = 10;
+    const padL = 58, padR = 62, padT = 20, padB = 10;
     const plotW = w - padL - padR;
     const plotH = h - padT - padB;
     const rowStep = plotH / 3;
@@ -4170,6 +4263,24 @@ function saveRoundToHistory() {
     alert("未入力です。");
     return;
   }
+  if (state.advancedInput) {
+    const teeM = [], putM = [];
+    state.currentRound.holes.forEach(h => {
+      const ms = advMissing(h);
+      if (ms.includes("ティー")) teeM.push(h.hole + "H");
+      if (ms.includes("1stパット")) putM.push(h.hole + "H");
+    });
+    if (teeM.length || putM.length) {
+      const parts = [];
+      if (teeM.length) parts.push("ティー " + teeM.join(" "));
+      if (putM.length) parts.push("1stパット " + putM.join(" "));
+      if (!confirm("未入力\n" + parts.join("\n") + "\n\nOK：このまま保存\nキャンセル：入力に戻る")) {
+        const first = state.currentRound.holes.findIndex(h => advMissing(h).length > 0);
+        if (first >= 0) { state.curHoleIdx = first; renderAll(); switchTab('input'); }
+        return;
+      }
+    }
+  }
   const dateVal = document.getElementById("roundDateInput").value || state.currentRound.date;
   const memoVal = document.getElementById("roundMemoInput").value || "";
   const entry = {
@@ -4339,6 +4450,7 @@ function renderHistory() {
     liveBox.style.display = "none";
   }
 
+  refreshCourseFilter();
   const filter = document.getElementById("filterCourse").value;
   const list = filter === "ALL"
     ? state.history
@@ -4359,7 +4471,6 @@ function renderHistory() {
   }
 
   renderTrendChart();
-  if (!histAutoOpened && state.history.length) { expandedHistoryId.add(state.history[0].id); histAutoOpened = true; }
   const container = document.getElementById("historyList");
   container.innerHTML = list.map(r => {
     const open = expandedHistoryId.has(r.id);
@@ -4522,6 +4633,7 @@ function switchTab(name) {
 
 function renderAll() {
   renderInput();
+  applyAdvancedVisibility();
   renderHeaderAndAnalytics();
   renderHistory();
 }
