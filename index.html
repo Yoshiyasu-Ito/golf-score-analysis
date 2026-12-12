@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<title>Golf Score & Analytics v5.46</title>
+<title>Golf Score & Analytics v5.50</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root {
@@ -240,6 +240,14 @@
   #stepShot .shot-next { position:sticky; bottom:8px; z-index:5; }
   #stepShot .card-title { margin-top:8px; margin-bottom:4px; }
   #stepShot { padding-bottom: 56px; }
+  #stepPanels { display: grid; }
+  #stepShot, #stepScore { grid-area: 1 / 1; min-width: 0; transition: opacity .15s ease, visibility 0s linear 0s; }
+  #stepShot.step-hidden, #stepScore.step-hidden { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .15s ease, visibility 0s linear .15s; }
+  .step-bar { display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 10px; padding: 3px; margin: 0 0 8px; }
+  .seg-btn { border: none; background: transparent; color: #475569; font-size: 14px; font-weight: 800; padding: 10px 0; border-radius: 8px; min-height: 40px; }
+  .seg-btn.active { background: var(--primary); color: #fff; }
+  .seg-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #f59e0b; margin-left: 6px; vertical-align: middle; }
+  @media (prefers-reduced-motion: reduce) { #stepShot, #stepScore { transition: none !important; } }
   #stepTee { overflow:hidden; max-height:320px; transition:max-height .22s ease, opacity .22s ease; }
   #stepTee.collapsed { max-height:0; opacity:0; pointer-events:none; }
   #stepScore { display:flex; flex-direction:column; min-height:calc(100dvh - 440px); }
@@ -695,7 +703,7 @@
 
 <header>
   <div class="header-top">
-    <span class="ver-badge">v5.46</span>
+    <span class="ver-badge">v5.50</span>
     <div class="top-tabs">
       <button class="top-tab-btn active" id="tabBtnInput" onclick="switchTab('input')">入力</button>
       <button class="top-tab-btn" id="tabBtnAnalytics" onclick="switchTab('analytics')">分析</button>
@@ -761,6 +769,7 @@
       </div>
 
       <div id="stepBar" class="step-bar"></div>
+      <div id="stepPanels">
       <div id="stepShot">
       <div id="stepTee">
       <div class="card-title">
@@ -810,6 +819,7 @@
       </div>
       <div class="nav-actions">
         <button class="action-btn btn-next" id="nextHoleBtn" onclick="nextHole()">次へ →</button>
+      </div>
       </div>
       </div>
     </div>
@@ -892,7 +902,7 @@
     <!-- Priority 2: Score Distribution -->
     <div class="card">
       <div class="card-title"><span style="display:flex;align-items:center;gap:6px;"><span id="distCardTitle">打数分布</span><button class="help-btn" id="distHelpBtn" style="display:none;" onclick="toggleHelp('distHelp')">?</button></span><div class="mode-pills"><button class="mode-pill-btn active" id="distModeScoreBtn" onclick="setDistMode('score')">打数</button><button class="mode-pill-btn" id="distModeGreenBtn" onclick="setDistMode('green')">乗るまで</button></div></div>
-      <div class="help-pop" id="distHelp">グリーンに乗るまでの打数（打数からパット数を引いたもの）。<br>パーオンはパーより2打少なく乗せたホール、<br>ボギーオンは1打少なく乗せたホール。</div>
+      <div class="help-pop" id="distHelp">グリーンに乗せるまでにかかった打数（打数−パット数）。<br>パー4なら、2打で乗せるとパーオン、3打ならボギーオン。<br>パーオンから2パットで入れると、パーになります。</div>
       <div class="chart-wrap">
         <svg id="distSvg" class="dist-svg" viewBox="0 0 360 190"></svg>
       </div>
@@ -914,7 +924,7 @@
         <span><i class="legend-dot" style="background:#f59e0b;"></i>パット目標差</span>
       </div>
 
-      <div class="help-pop" id="parHelp">乗るまでの打数が、パーオンより平均で何打多いか。<span style="white-space:nowrap;">カッコ内は乗るまでの平均打数。</span></div>
+      <div class="help-pop" id="parHelp">パーオン（パー4なら2打で乗せること）より、平均で何打多くかかったか。<span style="white-space:nowrap;">カッコ内は乗るまでの平均打数。</span></div>
       <div class="chart-wrap">
         <svg id="parBarSvg" class="par-bar-svg" viewBox="0 0 360 162"></svg>
       </div>
@@ -928,7 +938,7 @@
     </div>
 
     <div class="card" id="puttDistCard">
-      <div class="card-title"><span>距離別パット分析</span><div class="mode-pills"><button class="mode-pill-btn" id="puttModeCountBtn" onclick="setPuttMode('count')">回数</button><button class="mode-pill-btn" id="puttModeDiffBtn" onclick="setPuttMode('diff')">パット数</button></div></div>
+      <div class="card-title"><span id="puttCardTitle">距離別パット数</span><div class="mode-pills"><button class="mode-pill-btn" id="puttModeCountBtn" onclick="setPuttMode('count')">回数</button><button class="mode-pill-btn" id="puttModeDiffBtn" onclick="setPuttMode('diff')">パット数</button></div></div>
       <div class="chart-wrap"><svg id="puttGreenSvg" viewBox="0 0 360 140" style="width:100%;height:auto"></svg></div>
     </div>
 
@@ -2834,6 +2844,7 @@ function renderPuttGreenSummary(holes) {
     ${z("near", 142, "ショート 〜2m")}${z("mid", 222, "ミドル 2〜8m")}${z("far", 300, "ロング 8m〜")}
     `;
   svg.innerHTML = teeFrame("puttClip2", svg.innerHTML, 140);
+  document.getElementById("puttCardTitle").textContent = mode === "count" ? "1stパット距離の分布" : "距離別パット数";
   document.getElementById("puttModeDiffBtn").classList.toggle("active", mode !== "count");
   document.getElementById("puttModeCountBtn").classList.toggle("active", mode === "count");
 }
@@ -2898,7 +2909,16 @@ function defaultStep(h) {
   return "shot";
 }
 
-function setStep(k) { inputStep = k; renderInput(); }
+function setStep(k) {
+  if (k === inputStep) return;
+  inputStep = k;
+  renderInput();
+  const bar = document.getElementById("stepBar");
+  const sec = bar.closest(".section");
+  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const target = Math.max(0, bar.getBoundingClientRect().top - sec.getBoundingClientRect().top + sec.scrollTop - 8);
+  if (sec.scrollTop > target + 2) sec.scrollTo({ top: target, behavior: reduce ? "auto" : "smooth" });
+}
 
 function renderStepBar(h) {
   const st = stepsFor(h);
@@ -2913,16 +2933,12 @@ function renderStepBar(h) {
   if (h.par >= 4) parts.push(h.tee ? teeTxt : "－");
   parts.push(h.firstPutt ? grTxt : "－");
   const shotTodo = advMissing({ ...h, strokes: 0 }).length > 0;
-  const val = {
-    shot: [parts.join(" ・ "), shotTodo],
-    score: [`${h.strokes === null ? "-" : h.strokes} / ${h.putts === null ? "-" : h.putts}`, false]
-  };
   const name = { shot: "ショット", score: "スコア" };
-  bar.innerHTML = st.map(k => `<button class="step-chip${inputStep === k ? " active" : ""}${val[k][1] ? " todo" : ""}" onclick="setStep('${k}')">${name[k]}<span class="sv">${val[k][0]}</span></button>`).join("");
-  document.getElementById("stepShot").style.display = inputStep === "shot" ? "" : "none";
+  bar.innerHTML = st.map(k => `<button class="seg-btn${inputStep === k ? " active" : ""}" onclick="setStep('${k}')">${name[k]}${k === "shot" && shotTodo ? '<i class="seg-dot"></i>' : ""}</button>`).join("");
+  document.getElementById("stepShot").classList.toggle("step-hidden", inputStep !== "shot");
+  document.getElementById("stepScore").classList.toggle("step-hidden", inputStep !== "score");
   document.getElementById("stepTee").classList.toggle("collapsed", h.par < 4);
   document.getElementById("stepGreen").style.display = "";
-  document.getElementById("stepScore").style.display = inputStep === "score" ? "" : "none";
 }
 
 function advMissing(h) {
