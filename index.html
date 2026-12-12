@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<title>Golf Score & Analytics v5.54</title>
+<title>Golf Score & Analytics v5.55</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root {
@@ -189,6 +189,8 @@
     margin-bottom: 8px;
   }
   .bar-date { flex: 0 0 auto; width: 132px; font-size: 13px; font-weight: 800; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: #f8fafc; color: var(--text); font-family: inherit; }
+  .bar-date { text-align: center; }
+  .bar-date::-webkit-date-and-time-value { text-align: center; }
   .bar-date.stale { border-color: #f59e0b; background: #fffbeb; }
   .course-select {
     flex: 1;
@@ -705,7 +707,7 @@
 
 <header>
   <div class="header-top">
-    <span class="ver-badge">v5.54</span>
+    <span class="ver-badge">v5.55</span>
     <div class="top-tabs">
       <button class="top-tab-btn active" id="tabBtnInput" onclick="switchTab('input')">入力</button>
       <button class="top-tab-btn" id="tabBtnAnalytics" onclick="switchTab('analytics')">分析</button>
@@ -760,7 +762,6 @@
       <div class="hole-header">
         <div class="hole-title-wrap">
           <div class="hole-title" id="curHoleLabel">1H</div>
-          <button class="clear-link" onclick="resetCurrentHole()">ホール消去</button>
         </div>
         <div class="par-group">
           <button class="par-btn" id="par3Btn" onclick="setPar(3)">Par 3</button>
