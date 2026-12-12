@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<title>Golf Score & Analytics v5.50</title>
+<title>Golf Score & Analytics v5.54</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root {
@@ -188,6 +188,8 @@
     gap: 6px;
     margin-bottom: 8px;
   }
+  .bar-date { flex: 0 0 auto; width: 132px; font-size: 13px; font-weight: 800; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: #f8fafc; color: var(--text); font-family: inherit; }
+  .bar-date.stale { border-color: #f59e0b; background: #fffbeb; }
   .course-select {
     flex: 1;
     min-width: 0;
@@ -239,7 +241,7 @@
   .step-chip.active .sv { color:#fff; }
   #stepShot .shot-next { position:sticky; bottom:8px; z-index:5; }
   #stepShot .card-title { margin-top:8px; margin-bottom:4px; }
-  #stepShot { padding-bottom: 56px; }
+  #stepShot { padding-bottom: 0; }
   #stepPanels { display: grid; }
   #stepShot, #stepScore { grid-area: 1 / 1; min-width: 0; transition: opacity .15s ease, visibility 0s linear 0s; }
   #stepShot.step-hidden, #stepScore.step-hidden { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .15s ease, visibility 0s linear .15s; }
@@ -703,7 +705,7 @@
 
 <header>
   <div class="header-top">
-    <span class="ver-badge">v5.50</span>
+    <span class="ver-badge">v5.54</span>
     <div class="top-tabs">
       <button class="top-tab-btn active" id="tabBtnInput" onclick="switchTab('input')">入力</button>
       <button class="top-tab-btn" id="tabBtnAnalytics" onclick="switchTab('analytics')">分析</button>
@@ -741,8 +743,7 @@
     <div class="card" style="padding:10px;">
       <div class="course-bar">
         <select id="courseSelect" class="course-select" onchange="changeCourse(this.value)"></select>
-        <button onclick="addCustomCourse()" class="clear-link" style="font-size:12px;padding:6px 10px;flex-shrink:0;white-space:nowrap;">+コース</button>
-        <button id="advToggle" onclick="toggleAdvanced()" class="clear-link" style="font-size:12px;padding:6px 10px;flex-shrink:0;white-space:nowrap;">ショット</button>
+        <input id="barDateInput" class="bar-date" type="date" onchange="changeBarDate(this.value)">
       </div>
       <div class="half-row">
         <div class="half-tag">OUT</div>
@@ -759,7 +760,7 @@
       <div class="hole-header">
         <div class="hole-title-wrap">
           <div class="hole-title" id="curHoleLabel">1H</div>
-          <button class="clear-link" onclick="resetCurrentHole()">リセット</button>
+          <button class="clear-link" onclick="resetCurrentHole()">ホール消去</button>
         </div>
         <div class="par-group">
           <button class="par-btn" id="par3Btn" onclick="setPar(3)">Par 3</button>
@@ -958,17 +959,16 @@
   <section id="tab-history" class="section">
     <div class="card">
       <div class="card-title">
-        <span>現在のラウンド</span>
-        <label class="clear-link" style="background:#f0fdfa;border-color:#99f6e4;color:var(--primary);">
-          スクショ読込
-          <input type="file" accept="image/*" multiple style="display:none;" onchange="handleOcrFiles(event)">
-        </label>
+        <span style="white-space:nowrap;flex-shrink:0;">現在のラウンド</span>
+        <span style="display:flex;gap:6px;align-items:center;min-width:0;">
+          <button id="newRoundBtn" class="clear-link" style="display:none;white-space:nowrap;flex-shrink:0;" onclick="startNewRound()">新規ラウンド開始</button>
+          <label class="clear-link" style="background:#f0fdfa;border-color:#99f6e4;color:var(--primary);white-space:nowrap;flex-shrink:0;">
+            スクショ読込
+            <input type="file" accept="image/*" multiple style="display:none;" onchange="handleOcrFiles(event)">
+          </label>
+        </span>
       </div>
-      <input id="roundDateInput" class="field-inp" type="date" onchange="updateCurrentMeta()">
-      <div class="btn-grid-2">
-        <button class="action-btn btn-undo" style="grid-column:1/-1;" onclick="startNewRound()">新規リセット</button>
-      </div>
-      <div id="liveRoundQuickBox" style="margin-top:10px;padding-top:10px;border-top:1px solid #e5e7eb;display:none;"></div>
+      <div id="liveRoundQuickBox" style="display:none;"></div>
     </div>
 
     <!-- Trend (moved to history tab) -->
@@ -998,6 +998,13 @@
       <div id="courseSummary" style="font-size:13px;color:#374151;margin-bottom:8px;font-weight:700;"></div>
       <datalist id="courseDatalist"></datalist>
       <div id="historyList"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>ショット入力</span>
+        <div class="mode-pills"><button class="mode-pill-btn" id="advOnBtn" onclick="setAdvanced(true)">オン</button><button class="mode-pill-btn" id="advOffBtn" onclick="setAdvanced(false)">オフ</button></div>
+      </div>
     </div>
 
     <div class="card">
@@ -2255,7 +2262,7 @@ function buildDemoHoles(courseName, strokesArr, puttsArr, fpArr, teeArr) {
 }
 
 function createDemoState() {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDateStr();
 
   // Active live round: Holes 1-9 completed (score 45, 16 putts), 10-18 unplayed
   const liveHoles = buildDemoHoles(
@@ -2362,6 +2369,12 @@ let ocrFlags = null;
 
 function isReviewMode() {
   return reviewDraft !== null || sharedViewRound !== null;
+}
+
+function localDateStr(d) {
+  d = d || new Date();
+  const p = n => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
 }
 
 function getActiveRound() {
@@ -2490,7 +2503,42 @@ function initCourseSelect() {
     if (c === active.course) opt.selected = true;
     sel.appendChild(opt);
   });
+  const addOpt = document.createElement("option");
+  addOpt.value = "__new__";
+  addOpt.textContent = "＋ 新しいコース";
+  sel.appendChild(addOpt);
   refreshCourseFilter();
+  syncBarDate();
+}
+
+function syncBarDate() {
+  const el = document.getElementById("barDateInput");
+  if (!el) return;
+  const a = getActiveRound();
+  el.value = a.date || localDateStr();
+  const blank = !a.holes.some(h => h.strokes !== null);
+  el.classList.toggle("stale", blank && !isReviewMode() && a.date !== localDateStr());
+}
+
+function changeBarDate(val) {
+  const a = getActiveRound();
+  if (!val) { syncBarDate(); return; }
+  a.date = val;
+  if (!isReviewMode()) a.dateManual = true;
+  persistActiveIfNotReview();
+  renderAll();
+  syncBarDate();
+}
+
+function ensureFreshDate() {
+  if (reviewDraft !== null || sharedViewRound !== null) return false;
+  const r = state.currentRound;
+  if (r.dateManual || r.holes.some(h => h.strokes !== null)) return false;
+  const t = localDateStr();
+  if (r.date === t) return false;
+  r.date = t;
+  saveState();
+  return true;
 }
 
 function refreshCourseFilter() {
@@ -2504,6 +2552,7 @@ function refreshCourseFilter() {
 }
 
 function changeCourse(val) {
+  if (val === "__new__") { addCustomCourse(); return; }
   const active = getActiveRound();
   active.course = val;
   if (!isReviewMode()) {
@@ -2518,7 +2567,7 @@ function changeCourse(val) {
 
 function addCustomCourse() {
   const name = prompt("コース名を入力");
-  if (!name || !name.trim()) return;
+  if (!name || !name.trim()) { initCourseSelect(); return; }
   const trimmed = resolveCourseName(name);
   registerCourse(trimmed, true);
   const active = getActiveRound();
@@ -2532,7 +2581,6 @@ function addCustomCourse() {
 }
 
 function updateCurrentMeta() {
-  state.currentRound.date = document.getElementById("roundDateInput").value || new Date().toISOString().slice(0, 10);
   state.currentRound.memo = document.getElementById("roundMemoInput").value || "";
   saveState();
 }
@@ -2956,8 +3004,9 @@ function hasAdvancedData() {
 
 function applyAdvancedVisibility() {
   const on = state.advancedInput;
-  const tg = document.getElementById("advToggle");
-  if (tg) tg.classList.toggle("on", on);
+  const bOn = document.getElementById("advOnBtn"), bOff = document.getElementById("advOffBtn");
+  if (bOn) bOn.classList.toggle("active", on);
+  if (bOff) bOff.classList.toggle("active", !on);
   const show = on || hasAdvancedData();
   ["puttDistCard", "teeFanCard"].forEach(id => {
     const el = document.getElementById(id);
@@ -2965,8 +3014,8 @@ function applyAdvancedVisibility() {
   });
 }
 
-function toggleAdvanced() {
-  state.advancedInput = !state.advancedInput;
+function setAdvanced(v) {
+  state.advancedInput = !!v;
   saveState();
   renderAll();
 }
@@ -3083,7 +3132,7 @@ function filterRoundsByPeriod(rounds, period) {
   const now = new Date();
   const months = period === "6m" ? 6 : 12;
   const cutoff = new Date(now.getFullYear(), now.getMonth() - months, now.getDate());
-  const cutoffStr = cutoff.toISOString().slice(0, 10);
+  const cutoffStr = localDateStr(cutoff);
   return rounds.filter(r => (r.date || "") >= cutoffStr);
 }
 
@@ -3754,7 +3803,7 @@ function renderTrendChart() {
   else if (range === "n12" || range === "n24") rounds = pool.slice(-(range === "n12" ? 12 : 24));
   else {
     const cut = new Date(); cut.setFullYear(cut.getFullYear() - (range === "y3" ? 3 : 1));
-    const cs = cut.toISOString().slice(0, 10);
+    const cs = localDateStr(cut);
     rounds = pool.filter(r => String(r.date || "") >= cs);
   }
   if (rounds.length < 2) {
@@ -4198,7 +4247,7 @@ function renderOcrCellsOnly() {
 
 function renderOcrEditor() {
   document.getElementById("ocrCourseInput").value = (ocrPreset && ocrPreset.course) || state.currentRound.course;
-  document.getElementById("ocrDateInput").value = (ocrPreset && ocrPreset.date) || new Date().toISOString().slice(0, 10);
+  document.getElementById("ocrDateInput").value = (ocrPreset && ocrPreset.date) || localDateStr();
   if (ocrPreset) {
     document.getElementById("ocrRowAssignBox").style.display = "none";
     renderOcrNotes();
@@ -4232,7 +4281,7 @@ function renderOcrEditor() {
 function applyOcrResult() {
   if (!ocrDraftHoles) return;
   const courseName = resolveCourseName((document.getElementById("ocrCourseInput").value || "").trim()) || state.currentRound.course;
-  const dateVal = document.getElementById("ocrDateInput").value || new Date().toISOString().slice(0, 10);
+  const dateVal = document.getElementById("ocrDateInput").value || localDateStr();
   registerCourse(courseName, true);
   const m = calcMetrics(ocrDraftHoles);
   if (m.n === 0) {
@@ -4297,7 +4346,7 @@ function saveRoundToHistory() {
       }
     }
   }
-  const dateVal = document.getElementById("roundDateInput").value || state.currentRound.date;
+  const dateVal = state.currentRound.date || localDateStr();
   const memoVal = document.getElementById("roundMemoInput").value || "";
   const entry = {
     id: Date.now(),
@@ -4316,7 +4365,7 @@ function saveRoundToHistory() {
 
   const keepCourse = state.currentRound.course;
   state.currentRound = {
-    date: new Date().toISOString().slice(0, 10),
+    date: localDateStr(),
     course: keepCourse,
     memo: "",
     holes: makeBlankHoles(keepCourse)
@@ -4334,10 +4383,11 @@ function saveRoundToHistory() {
 }
 
 function startNewRound() {
-  if (!confirm("入力をリセットしますか？")) return;
+  const filled = state.currentRound.holes.filter(h => h.strokes !== null).length;
+  if (!confirm(`現在のラウンド（${filled}ホール分の入力とメモ）を消して、新しいラウンドを始めます。\n履歴に保存したラウンドは消えません。\nよろしいですか？`)) return;
   const keepCourse = state.currentRound.course;
   state.currentRound = {
-    date: new Date().toISOString().slice(0, 10),
+    date: localDateStr(),
     course: keepCourse,
     memo: "",
     holes: makeBlankHoles(keepCourse)
@@ -4442,11 +4492,11 @@ function renderHistory() {
   sortHistory();
   const dl = document.getElementById("courseDatalist");
   if (dl) dl.innerHTML = (state.courses || []).map(c => `<option value="${String(c).replace(/"/g, "&quot;")}"></option>`).join("");
-  document.getElementById("roundDateInput").value = state.currentRound.date || new Date().toISOString().slice(0, 10);
   document.getElementById("roundMemoInput").value = state.currentRound.memo || "";
 
   const liveBox = document.getElementById("liveRoundQuickBox");
   const liveM = calcMetrics(state.currentRound.holes);
+  document.getElementById("newRoundBtn").style.display = (liveM.n > 0 && !isReviewMode()) ? "" : "none";
   if (liveM.n > 0 || isReviewMode()) {
     liveBox.style.display = "block";
     liveBox.innerHTML = `
@@ -4457,7 +4507,7 @@ function renderHistory() {
           <div style="font-size:11px;color:#64748b;margin-top:2px;">消化 ${liveM.n}/18H / 打数 ${liveM.n ? liveM.totalStrokes : "-"} / パット ${liveM.totalPutts}</div>
         </div>
         <div style="display:flex;gap:5px;align-items:center;">
-          ${isReviewMode() ? `<button class="mini-btn primary" onclick="event.stopPropagation();exitReviewMode();switchTab('input');">入力へ戻る</button>` : `<button class="mini-btn primary" onclick="event.stopPropagation();state.analyticsScopeTarget='round';switchTab('analytics');">分析</button>`}
+          ${isReviewMode() ? `<button class="mini-btn primary" onclick="event.stopPropagation();exitReviewMode();switchTab('input');">入力へ戻る</button>` : ""}
         </div>
       </div>
       ${liveRoundExpandedInHistory ? `<div style="margin-top:8px;">${renderScorecardTable(state.currentRound.holes)}</div>` : ""}
@@ -4551,7 +4601,7 @@ function exportBackupJson() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `golf_score_backup_${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `golf_score_backup_${localDateStr()}.json`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -4655,8 +4705,12 @@ function renderAll() {
 }
 
 loadState();
+ensureFreshDate();
 initCourseSelect();
 renderAll();
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && ensureFreshDate()) { initCourseSelect(); renderAll(); }
+});
 checkIncomingShareParam();
 </script>
 
