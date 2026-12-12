@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<title>Golf Score & Analytics v5.55</title>
+<title>Golf Score & Analytics v5.57</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root {
@@ -190,7 +190,7 @@
   }
   .bar-date { flex: 0 0 auto; width: 132px; font-size: 13px; font-weight: 800; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: #f8fafc; color: var(--text); font-family: inherit; }
   .bar-date { text-align: center; }
-  .bar-date::-webkit-date-and-time-value { text-align: center; }
+  input.bar-date[type="date"]::-webkit-date-and-time-value { text-align: center; }
   .bar-date.stale { border-color: #f59e0b; background: #fffbeb; }
   .course-select {
     flex: 1;
@@ -707,7 +707,7 @@
 
 <header>
   <div class="header-top">
-    <span class="ver-badge">v5.55</span>
+    <span class="ver-badge">v5.57</span>
     <div class="top-tabs">
       <button class="top-tab-btn active" id="tabBtnInput" onclick="switchTab('input')">入力</button>
       <button class="top-tab-btn" id="tabBtnAnalytics" onclick="switchTab('analytics')">分析</button>
@@ -970,6 +970,7 @@
         </span>
       </div>
       <div id="liveRoundQuickBox" style="display:none;"></div>
+      <div id="newRoundNote" style="display:none;font-size:11px;color:#94a3b8;margin-top:8px;">履歴に保存したラウンドは消えません。</div>
     </div>
 
     <!-- Trend (moved to history tab) -->
@@ -4385,7 +4386,7 @@ function saveRoundToHistory() {
 
 function startNewRound() {
   const filled = state.currentRound.holes.filter(h => h.strokes !== null).length;
-  if (!confirm(`現在のラウンド（${filled}ホール分の入力とメモ）を消して、新しいラウンドを始めます。\n履歴に保存したラウンドは消えません。\nよろしいですか？`)) return;
+  if (!confirm(`現在のラウンド（${filled}ホール分の入力とメモ）を消して、新しいラウンドを始めます。\nよろしいですか？`)) return;
   const keepCourse = state.currentRound.course;
   state.currentRound = {
     date: localDateStr(),
@@ -4497,7 +4498,9 @@ function renderHistory() {
 
   const liveBox = document.getElementById("liveRoundQuickBox");
   const liveM = calcMetrics(state.currentRound.holes);
-  document.getElementById("newRoundBtn").style.display = (liveM.n > 0 && !isReviewMode()) ? "" : "none";
+  const showNew = liveM.n > 0 && !isReviewMode();
+  document.getElementById("newRoundBtn").style.display = showNew ? "" : "none";
+  document.getElementById("newRoundNote").style.display = showNew ? "block" : "none";
   if (liveM.n > 0 || isReviewMode()) {
     liveBox.style.display = "block";
     liveBox.innerHTML = `
