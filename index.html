@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<title>Golf Score & Analytics v5.58</title>
+<title>Golf Score & Analytics v5.62</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root {
@@ -188,7 +188,8 @@
     gap: 6px;
     margin-bottom: 8px;
   }
-  .bar-date { flex: 0 0 auto; width: 132px; font-size: 13px; font-weight: 800; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: #f8fafc; color: var(--text); font-family: inherit; }
+  .course-bar .course-select { -webkit-appearance: none; appearance: none; text-align: center; text-align-last: center; padding: 7px 26px 7px 6px; font-size: 13px; background-color: #f8fafc; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1 1.5l5 5 5-5' fill='none' stroke='%23475569' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>"); background-repeat: no-repeat; background-position: right 8px center; }
+  .bar-date { flex: 0 0 auto; width: 124px; font-size: 13px; font-weight: 800; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: #f8fafc; color: var(--text); font-family: inherit; }
   .bar-date { text-align: center; }
   input.bar-date[type="date"]::-webkit-date-and-time-value { text-align: center; }
   .bar-date.stale { border-color: #f59e0b; background: #fffbeb; }
@@ -423,6 +424,7 @@
     gap: 6px;
     margin-bottom: 10px;
   }
+  .scope-select:disabled { opacity: .55; }
   .scope-select {
     width: 100%;
     padding: 8px 9px;
@@ -707,7 +709,7 @@
 
 <header>
   <div class="header-top">
-    <span class="ver-badge">v5.58</span>
+    <span class="ver-badge">v5.62</span>
     <div class="top-tabs">
       <button class="top-tab-btn active" id="tabBtnInput" onclick="switchTab('input')">入力</button>
       <button class="top-tab-btn" id="tabBtnAnalytics" onclick="switchTab('analytics')">分析</button>
@@ -746,6 +748,7 @@
       <div class="course-bar">
         <select id="courseSelect" class="course-select" onchange="changeCourse(this.value)"></select>
         <input id="barDateInput" class="bar-date" type="date" onchange="changeBarDate(this.value)">
+        <button id="barTodayBtn" class="clear-link" style="display:none;flex-shrink:0;white-space:nowrap;font-size:12px;padding:0 10px;" onclick="changeBarDate(localDateStr())">今日</button>
       </div>
       <div class="half-row">
         <div class="half-tag">OUT</div>
@@ -839,6 +842,19 @@
 
   <!-- TAB 2: ANALYTICS (Priority Order: Scope -> Scorecard -> Score Dist -> Par Over-Par Bar Chart -> Tee Shot Aux -> Trend) -->
   <section id="tab-analytics" class="section">
+    <!-- 分析の対象（全カードに適用）: 枠の外に配置 -->
+    <div class="scope-bar" id="analyticsScopeBar">
+      <select id="scopeTargetSelect" class="scope-select" onchange="changeAnalyticsScope()">
+        <option value="round">このラウンド</option>
+        <option value="all">全コース</option>
+      </select>
+      <select id="scopePeriodSelect" class="scope-select" onchange="changeAnalyticsScope()">
+        <option value="all">全期間</option>
+        <option value="1y">直近1年</option>
+        <option value="6m">直近半年</option>
+      </select>
+    </div>
+
     <!-- Priority 1 (Most Important): Scope Switcher + Scorecard Table -->
     <div class="card">
       <div class="card-title">
@@ -846,19 +862,6 @@
         
       </div>
 
-      <div class="scope-bar" id="analyticsScopeBar">
-        <select id="scopeTargetSelect" class="scope-select" onchange="changeAnalyticsScope()">
-          <option value="round">このラウンド</option>
-          <option value="course">コース別集計</option>
-          <option value="all">期間で集計</option>
-        </select>
-        <select id="scopeCourseSelect" class="scope-select" style="display:none" onchange="changeAnalyticsScope()"></select>
-        <select id="scopePeriodSelect" class="scope-select" onchange="changeAnalyticsScope()">
-          <option value="all">全期間</option>
-          <option value="1y">直近1年</option>
-          <option value="6m">直近半年</option>
-        </select>
-      </div>
 
       <div id="analyticsMemoBox" style="display:none;background:#f8fafc;border-left:3px solid var(--primary);padding:8px 10px;font-size:12px;color:#334155;margin-bottom:10px;"></div>
 
@@ -939,12 +942,7 @@
       <div id="paceGapSummary" style="font-size:11.5px;font-weight:800;color:#334155;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:7px 10px;margin-top:6px;line-height:1.45;"></div></div>
     </div>
 
-    <div class="card" id="puttDistCard">
-      <div class="card-title"><span id="puttCardTitle">距離別パット数</span><div class="mode-pills"><button class="mode-pill-btn" id="puttModeCountBtn" onclick="setPuttMode('count')">回数</button><button class="mode-pill-btn" id="puttModeDiffBtn" onclick="setPuttMode('diff')">パット数</button></div></div>
-      <div class="chart-wrap"><svg id="puttGreenSvg" viewBox="0 0 360 140" style="width:100%;height:auto"></svg></div>
-    </div>
-
-    <!-- Priority 4 (Auxiliary): Tee Shot Breakdown & Heatmap -->
+    <!-- Tee Shot Breakdown & Heatmap (入力と同じ順: ティー → パット) -->
     <div class="card" id="teeFanCard">
       <div class="card-title">
         <span id="fanHeatmapTitle">ティーショット別スコア（回数・%）</span><div class="mode-pills"><button class="mode-pill-btn" id="fanModeCountBtn" onclick="setFanMode('count')">回数</button><button class="mode-pill-btn" id="fanModeDiffBtn" onclick="setFanMode('avg_diff')">打数</button></div>
@@ -952,6 +950,11 @@
       <div class="fan-wrap" style="margin-bottom:0;">
         <svg id="fanHeatmapSvg" class="fan-svg" viewBox="0 0 360 186"></svg>
       </div>
+    </div>
+
+    <div class="card" id="puttDistCard">
+      <div class="card-title"><span id="puttCardTitle">距離別パット数</span><div class="mode-pills"><button class="mode-pill-btn" id="puttModeCountBtn" onclick="setPuttMode('count')">回数</button><button class="mode-pill-btn" id="puttModeDiffBtn" onclick="setPuttMode('diff')">パット数</button></div></div>
+      <div class="chart-wrap"><svg id="puttGreenSvg" viewBox="0 0 360 140" style="width:100%;height:auto"></svg></div>
     </div>
 
       </section>
@@ -2125,14 +2128,39 @@ function registerCourse(name, toFront) {
   if (!state.courses.includes(name)) { if (toFront) state.courses.unshift(name); else state.courses.push(name); }
   state.deletedCourses = (state.deletedCourses || []).filter(x => x !== name);
 }
+function askChoice(message, buttons) {
+  return new Promise(resolve => {
+    const ov = document.createElement("div");
+    ov.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;";
+    const box = document.createElement("div");
+    box.style.cssText = "background:#fff;border-radius:14px;padding:20px 16px 14px;width:100%;max-width:340px;box-shadow:0 10px 30px rgba(0,0,0,.25);";
+    const msg = document.createElement("div");
+    msg.style.cssText = "font-size:15px;font-weight:800;color:#0f172a;line-height:1.6;text-align:center;margin-bottom:16px;word-break:break-all;";
+    msg.textContent = message;
+    box.appendChild(msg);
+    buttons.forEach(b => {
+      const btn = document.createElement("button");
+      btn.textContent = b.label;
+      btn.style.cssText = "display:block;width:100%;min-height:46px;margin-top:8px;border-radius:10px;font-size:14px;font-weight:800;font-family:inherit;" + (b.primary ? "background:#0f766e;color:#fff;border:none;" : "background:#fff;color:#334155;border:1px solid #cbd5e1;");
+      btn.onclick = () => { ov.remove(); resolve(b.value); };
+      box.appendChild(btn);
+    });
+    ov.appendChild(box);
+    document.body.appendChild(ov);
+  });
+}
 /* 名前を確定する：統合済みの別名は自動で直し、似た名前があれば「同じコースか」を確認する */
-function resolveCourseName(raw) {
+async function resolveCourseName(raw) {
   let name = String(raw || "").trim();
   if (!name) return name;
   name = canonCourse(name);
   if (state.courses.includes(name)) return name;
   const c = similarCourses(name)[0];
-  if (c && confirm(`「${name}」は「${c.name}」と同じコースですか？\n\nOK：同じコース（以後は自動で統一）\nキャンセル：別のコースとして追加`)) {
+  const same = c ? await askChoice(`「${name}」は「${c.name}」と同じコースですか？`, [
+    { label: "はい、同じコースです", value: true, primary: true },
+    { label: "いいえ、違うコースです", value: false }
+  ]) : false;
+  if (c && same) {
     state.courseAlias[name] = c.name;
     return c.name;
   }
@@ -2519,11 +2547,13 @@ function syncBarDate() {
   el.value = a.date || localDateStr();
   const blank = !a.holes.some(h => h.strokes !== null);
   el.classList.toggle("stale", blank && !isReviewMode() && a.date !== localDateStr());
+  const tb = document.getElementById("barTodayBtn");
+  if (tb) tb.style.display = (!isReviewMode() && a.date !== localDateStr()) ? "" : "none";
 }
 
 function changeBarDate(val) {
   const a = getActiveRound();
-  if (!val) { syncBarDate(); return; }
+  if (!val) val = localDateStr();
   a.date = val;
   if (!isReviewMode()) a.dateManual = true;
   persistActiveIfNotReview();
@@ -2566,10 +2596,10 @@ function changeCourse(val) {
   renderAll();
 }
 
-function addCustomCourse() {
+async function addCustomCourse() {
   const name = prompt("コース名を入力");
   if (!name || !name.trim()) { initCourseSelect(); return; }
-  const trimmed = resolveCourseName(name);
+  const trimmed = await resolveCourseName(name);
   registerCourse(trimmed, true);
   const active = getActiveRound();
   active.course = trimmed;
@@ -3161,8 +3191,13 @@ function getScopedRounds() {
 }
 
 function changeAnalyticsScope() {
-  state.analyticsScopeTarget = document.getElementById("scopeTargetSelect").value;
-  state.analyticsScopeCourse = document.getElementById("scopeCourseSelect").value;
+  const tv = document.getElementById("scopeTargetSelect").value;
+  if (tv.startsWith("c:")) {
+    state.analyticsScopeTarget = "course";
+    state.analyticsScopeCourse = tv.slice(2);
+  } else {
+    state.analyticsScopeTarget = tv;
+  }
   state.analyticsScopePeriod = document.getElementById("scopePeriodSelect").value;
   saveState();
   renderHeaderAndAnalytics();
@@ -3622,17 +3657,16 @@ function renderHeaderAndAnalytics() {
     targetSel.disabled = true;
     periodSel.disabled = true;
   } else {
+    const courses = [...new Set([...state.history.map(r => r.course), active.course])].filter(Boolean);
+    if (!courses.includes(state.analyticsScopeCourse)) state.analyticsScopeCourse = active.course;
+    const escA = t => String(t).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+    targetSel.innerHTML = '<option value="round">このラウンド</option><option value="all">全コース</option>'
+      + courses.map(c => `<option value="c:${escA(c)}">${escA(c)}</option>`).join("");
     targetSel.disabled = false;
-    targetSel.value = state.analyticsScopeTarget;
+    targetSel.value = state.analyticsScopeTarget === "course" ? "c:" + state.analyticsScopeCourse : state.analyticsScopeTarget;
     periodSel.value = state.analyticsScopePeriod;
     periodSel.disabled = (state.analyticsScopeTarget === "round");
   }
-
-  const cs = document.getElementById("scopeCourseSelect");
-  const courses = [...new Set([...state.history.map(r => r.course), active.course])].filter(Boolean);
-  if (!courses.includes(state.analyticsScopeCourse)) state.analyticsScopeCourse = active.course;
-  cs.innerHTML = courses.map(c => `<option ${c === state.analyticsScopeCourse ? "selected" : ""}>${c}</option>`).join("");
-  cs.style.display = (state.analyticsScopeTarget === "course" && sharedViewRound === null) ? "" : "none";
   const isSingleRound = (state.analyticsScopeTarget === "round" || sharedViewRound !== null);
   const scopedRounds = getScopedRounds();
   const combinedHoles = scopedRounds.flatMap(r => r.holes || []);
@@ -3643,7 +3677,7 @@ function renderHeaderAndAnalytics() {
       sharedViewRound !== null ? `共有: ${active.course}`
       : `${active.course} (${active.date || ""})`;
   } else if (state.analyticsScopeTarget === "course") {
-    document.getElementById("analyticsTargetTitle").textContent = `コース別: ${state.analyticsScopeCourse || active.course}`;
+    document.getElementById("analyticsTargetTitle").textContent = `${state.analyticsScopeCourse || active.course}`;
   } else {
     document.getElementById("analyticsTargetTitle").textContent = `全ラウンド累計`;
   }
@@ -4279,9 +4313,9 @@ function renderOcrEditor() {
   renderOcrCellsOnly();
 }
 
-function applyOcrResult() {
+async function applyOcrResult() {
   if (!ocrDraftHoles) return;
-  const courseName = resolveCourseName((document.getElementById("ocrCourseInput").value || "").trim()) || state.currentRound.course;
+  const courseName = (await resolveCourseName((document.getElementById("ocrCourseInput").value || "").trim())) || state.currentRound.course;
   const dateVal = document.getElementById("ocrDateInput").value || localDateStr();
   registerCourse(courseName, true);
   const m = calcMetrics(ocrDraftHoles);
@@ -4404,12 +4438,12 @@ function startNewRound() {
 /* ==========================================================================
    History Tab Inline Expandable Scorecard & Safe Return
    ========================================================================== */
-function updateHistoryField(id, field, val) {
+async function updateHistoryField(id, field, val) {
   const r = state.history.find(x => x.id === id);
   if (!r) return;
   val = String(val || "").trim();
   if (!val) { renderHistory(); return; }
-  if (field === "course") { val = resolveCourseName(val); registerCourse(val, false); }
+  if (field === "course") { val = await resolveCourseName(val); registerCourse(val, false); }
   r[field] = val;
   if (reviewDraft && reviewDraft.id === id) reviewDraft[field] = val;
   expandedHistoryId.add(id);
