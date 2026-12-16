@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<title>Golf Score & Analytics v5.62</title>
+<title>Golf Score & Analytics v5.64</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root {
@@ -244,7 +244,8 @@
   .step-chip.active .sv { color:#fff; }
   #stepShot .shot-next { position:sticky; bottom:8px; z-index:5; }
   #stepShot .card-title { margin-top:8px; margin-bottom:4px; }
-  #stepShot { padding-bottom: 0; }
+  #stepShot { padding-bottom: 0; display:flex; flex-direction:column; min-height:calc(100dvh - 440px); }
+  #stepShot .shot-next { margin-top:auto; }
   #stepPanels { display: grid; }
   #stepShot, #stepScore { grid-area: 1 / 1; min-width: 0; transition: opacity .15s ease, visibility 0s linear 0s; }
   #stepShot.step-hidden, #stepScore.step-hidden { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .15s ease, visibility 0s linear .15s; }
@@ -652,15 +653,25 @@
   }
   .hist-top:active { background: #f1f5f9; }
   .hist-item.expanded .hist-top { background: #f8fafc; }
+  .hist-drawer-wrap {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition: grid-template-rows .26s ease, opacity .2s ease;
+  }
+  .hist-item.expanded .hist-drawer-wrap, .hist-drawer-wrap.open { grid-template-rows: 1fr; opacity: 1; }
+  .hist-drawer-wrap > .hist-drawer-clip { min-height: 0; overflow: hidden; }
   .hist-expand-drawer {
-    display: none;
     margin-top: 8px;
     padding: 8px;
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     border-radius: 10px;
   }
-  .hist-item.expanded .hist-expand-drawer { display: block; }
+  .hh-strip-wrap { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows .26s ease, opacity .15s ease; }
+  .hh-strip-wrap > .hist-drawer-clip { min-height: 0; overflow: hidden; }
+  .hist-item.expanded .hh-strip-wrap { grid-template-rows: 0fr; opacity: 0; }
+  @media (prefers-reduced-motion: reduce) { .hist-drawer-wrap, .hh-strip-wrap { transition: none !important; } }
   .hist-actions {
     display: flex;
     gap: 6px;
@@ -709,7 +720,7 @@
 
 <header>
   <div class="header-top">
-    <span class="ver-badge">v5.62</span>
+    <span class="ver-badge">v5.64</span>
     <div class="top-tabs">
       <button class="top-tab-btn active" id="tabBtnInput" onclick="switchTab('input')">入力</button>
       <button class="top-tab-btn" id="tabBtnAnalytics" onclick="switchTab('analytics')">分析</button>
@@ -1578,6 +1589,7 @@ async function svAnalyze(img, rec, progress) {
 /* 選手1人分（18ホール）の打数・パットを読み、色と合計で検算・補正する */
 async function svReadPlayer(sess, rec, bi, progress) {
   if (sess.kind === "gora") return svReadPlayerGora(sess, rec, bi, progress);
+  if (sess.kind === "gdo") return svReadPlayerGdo(sess, rec, bi, progress);
   const { P, bands } = sess;
   const b = bands[bi], bandH = b.y1 - b.y0 + 1;
   const nb = bands[bi + 1];
@@ -1964,6 +1976,254 @@ async function svReadPlayerGora(sess, rec, bi, progress) {
   return svReconcile(sess.par, cells, sess.totals[bi], { noPutts: !pl.putt });
 }
 
+/* ==========================================================================
+   GDOスコアカード型（縦の表：ホールが行、青い見出し行にHole/HC/Yard/Par/自分/PT…）
+   ========================================================================== */
+// 打数セルの数字だけを取り出す：青い印（+4 △ □ ○ —）は別に集めて、形から「パー/ボギー/ダボ/トリ以上」を判定
+function svGdoScoreRegion(P, x0, y0, x1, y1) {
+  const reg = svRegion(P, x0, y0, x1, y1);
+  if (!reg) return null;
+  const blue = new Float32Array(reg.w * reg.h);
+  let redN = 0;
+  for (let y = 0; y < reg.h; y++) for (let x = 0; x < reg.w; x++) {
+    const p = ((reg.y0 + y) * P.w + (reg.x0 + x)) * 4;
+    const br = P.data[p + 2] - P.data[p];
+    const i = y * reg.w + x;
+    const base = reg.bg[2] - reg.bg[0];
+    const rb = P.data[p] - P.data[p + 2] - (reg.bg[0] - reg.bg[2]);
+    if (br - base > 70 && P.data[p + 2] > 120) { blue[i] = Math.min(255, (br - base - 30) * 1.6); reg.dist[i] = 0; }
+    else if (rb > 80 && P.data[p] > 150 && P.data[p + 1] < 170) { blue[i] = Math.min(255, (rb - 30) * 1.6); reg.dist[i] = 0; redN++; }
+  }
+  // 青い印のふち（にじんだ画素）も消す
+  const near = new Uint8Array(reg.w * reg.h);
+  for (let y = 0; y < reg.h; y++) for (let x = 0; x < reg.w; x++) {
+    if (blue[y * reg.w + x] <= 60) continue;
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+      const nx = x + dx, ny = y + dy;
+      if (nx >= 0 && ny >= 0 && nx < reg.w && ny < reg.h) near[ny * reg.w + nx] = 1;
+    }
+  }
+  for (let i = 0; i < near.length; i++) if (near[i]) reg.dist[i] = 0;
+  reg.blue = blue; reg.red = redN > 30;
+  return reg;
+}
+
+function svGdoMarker(reg) {
+  const w = reg.w, h = reg.h;
+  const mask = new Uint8Array(w * h);
+  for (let i = 0; i < mask.length; i++) mask[i] = reg.blue[i] > 110 ? 1 : 0;
+  const cc = svComponents(mask, w, h);
+  const cs = cc.comps.filter(q => q.area >= 6);
+  if (!cs.length) return { cls: null, N: null, n: 0 };
+  const bb = {
+    x0: Math.min(...cs.map(q => q.x0)), y0: Math.min(...cs.map(q => q.y0)),
+    x1: Math.max(...cs.map(q => q.x1)), y1: Math.max(...cs.map(q => q.y1)), ids: cs.map(q => q.id)
+  };
+  const bw = bb.x1 - bb.x0 + 1, bh = bb.y1 - bb.y0 + 1;
+  if (reg.red) return { cls: cs.length >= 2 ? -2 : -1, N: null, n: cs.length, shape: "red" };
+  if (cs.length === 1) {
+    const q = cs[0];
+    if (bw > bh * 2.2) return { cls: 0, N: null, n: 1, shape: "dash" };
+    if (bh < h * 0.25) return { cls: null, N: null, n: 1 };
+    const k = Math.max(4, Math.round(Math.min(bw, bh) * 0.2));
+    const dens = (xa, ya) => {
+      let c = 0, t = 0;
+      for (let y = ya; y < ya + k; y++) for (let x = xa; x < xa + k; x++) {
+        t++; if (cc.label[y * w + x] === q.id) c++;
+      }
+      return c / t;
+    };
+    const tl = dens(q.x0, q.y0), tr = dens(q.x1 - k + 1, q.y0), bl = dens(q.x0, q.y1 - k + 1), br = dens(q.x1 - k + 1, q.y1 - k + 1);
+    const top = (tl + tr) / 2, bot = (bl + br) / 2, all = (top + bot) / 2;
+    if (bot - top > 0.2 && bot > 0.25) return { cls: 1, N: null, n: 1, shape: "tri" };
+    if (all > 0.3) return { cls: 2, N: null, n: 1, shape: "sq" };
+    return { cls: -1, N: null, n: 1, shape: "circle" };
+  }
+  return { cls: 3, N: null, n: cs.length, bb, cc, shape: "plus" };
+}
+
+async function svGdoReadCell(P, rec, x0, y0, x1, y1, withMarker) {
+  const cell = { cls: null, S: null, Sconf: 0, N: null };
+  const reg = svGdoScoreRegion(P, x0, y0, x1, y1);
+  if (!reg) return cell;
+  const sp = svSplitGlyphs(reg, reg.h, { noSub: true });
+  if (sp.main) {
+    const m = await svReadDigits(rec, reg, sp.label, sp.main, 40);
+    cell.S = m.v; cell.Sconf = m.conf;
+  }
+  if (withMarker) {
+    const mk = svGdoMarker(reg);
+    cell.cls = mk.cls;
+    if (cell.cls == null && sp.comps && sp.comps.some(q => (q.x1 - q.x0 + 1) > 15 && (q.x1 - q.x0 + 1) > (q.y1 - q.y0 + 1) * 2.2 && q.area >= 15)) cell.cls = 0;
+    if (mk.cls === 3 && mk.bb) {
+      // 「+N」：青い画素だけを文字として読む
+      const reg3 = { x0: reg.x0, y0: reg.y0, w: reg.w, h: reg.h, bg: reg.bg, dist: reg.blue };
+      const mask = new Uint8Array(reg.w * reg.h);
+      for (let i = 0; i < mask.length; i++) mask[i] = reg.blue[i] > 110 ? 1 : 0;
+      const c3 = svComponents(mask, reg.w, reg.h);
+      const list = c3.comps.filter(q => q.area >= 6).sort((a, b) => a.x0 - b.x0);
+      // 先頭は「+」。数字部分だけ読む
+      const digs = list.length > 1 ? list.slice(1) : list;
+      const bb = {
+        x0: Math.min(...digs.map(q => q.x0)), y0: Math.min(...digs.map(q => q.y0)),
+        x1: Math.max(...digs.map(q => q.x1)), y1: Math.max(...digs.map(q => q.y1)), ids: digs.map(q => q.id)
+      };
+      const n = await svReadDigits(rec, reg3, c3.label, bb, 40);
+      cell.N = n.v;
+    }
+  }
+  return cell;
+}
+
+async function svAnalyzeGdo(img, rec, progress) {
+  progress = progress || function () {};
+  const P = svPrep(img);
+  const { w, h, data } = P;
+  const isBlue = (x, y) => { const p = (y * w + x) * 4; return data[p] < 70 && data[p + 2] > 150 && data[p + 1] > 70 && data[p + 1] < 160; };
+  const bRows = new Array(h).fill(false);
+  for (let y = 0; y < h; y++) { let c = 0, t = 0; for (let x = 0; x < w; x += 3) { t++; if (isBlue(x, y)) c++; } bRows[y] = c > t * 0.5; }
+  const br = svRuns(bRows, 30).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))[0];
+  if (!br) return null;
+  const hdr = { y0: br[0], y1: br[1] };
+  // 見出し行の上端付近にだけ現れる白い縦線 → 列の境目
+  const sy0 = hdr.y0 + 4, sy1 = hdr.y0 + 14;
+  const sep = [];
+  for (let x = 0; x < w; x++) {
+    let ok = true;
+    for (let y = sy0; y <= sy1 && ok; y++) if (P.L[y * w + x] < 150) ok = false;
+    sep.push(ok);
+  }
+  const sr = svRuns(sep, 1).map(r => (r[0] + r[1]) / 2);
+  const edges = [0].concat(sr.filter(x => x > 8 && x < w - 8), [w]);
+  // 近すぎる境目をまとめる
+  const eds = [];
+  edges.forEach(x => { if (!eds.length || x - eds[eds.length - 1] > 20) eds.push(x); });
+  if (eds.length < 8) return null;
+  const cols = []; for (let i = 0; i + 1 < eds.length; i++) cols.push([eds[i], eds[i + 1]]);
+  // Hole, HC, Yard, Par, 自分, PT の順。自分列は最も広いはず
+  const widest = cols.slice(0, 7).reduce((m, c, i) => (c[1] - c[0] > cols[m][1] - cols[m][0] ? i : m), 0);
+  if (widest < 4) return null;
+  const cPar = cols[widest - 1], cScore = cols[widest], cPutt = cols[widest + 1];
+  progress("GDO型の表を検出しました");
+
+  // 前半(OUT)・後半(IN)の灰色の帯
+  const dRows = new Array(h).fill(false);
+  for (let y = hdr.y1 + 2; y < h; y++) {
+    let c = 0, t = 0;
+    for (let x = 0; x < w; x += 4) { t++; const p = (y * w + x) * 4; const r = data[p], g = data[p + 1], b = data[p + 2]; if (Math.abs(r - g) < 14 && Math.abs(g - b) < 14 && r > 95 && r < 165) c++; }
+    dRows[y] = c > t * 0.55;
+  }
+  const bars = svRuns(dRows, 25);
+  if (bars.length < 2) return null;
+  const bar1 = bars[0], bar2 = bars[1];
+  const rh = (bar2[0] - bar1[1] - 1) / 10;
+  if (rh < 20) return null;
+  const rows = [];
+  for (let k = 0; k < 9; k++) rows.push([Math.round(bar1[1] + 1 + k * rh), Math.round(bar1[1] + 1 + (k + 1) * rh) - 1]);
+  const outSub = [Math.round(bar1[1] + 1 + 9 * rh), Math.round(bar1[1] + 1 + 10 * rh) - 1];
+  for (let k = 0; k < 9; k++) rows.push([Math.round(bar2[1] + 1 + k * rh), Math.round(bar2[1] + 1 + (k + 1) * rh) - 1]);
+  const inSub = [Math.round(bar2[1] + 1 + 9 * rh), Math.round(bar2[1] + 1 + 10 * rh) - 1];
+  if (rows[17][1] >= h) return null;
+  const totRow = [hdr.y1 + 2, bar1[0] - 2];
+  const pad = Math.round(rh * 0.08);
+  const inner = (c, a) => [c[0] + a, c[1] - a];
+
+  const sess = {
+    kind: "gdo", P, rh, rows, outSub, inSub, totRow, cols: { par: cPar, score: cScore, putt: cPutt },
+    bands: [{ y0: hdr.y0, y1: Math.min(h - 1, totRow[1]) }], players: [{}], groups: [{ x0: cPutt[1] + 1, x1: cPutt[1] + 1 }], parRow: { y0: 0, y1: 0 }
+  };
+  // Par
+  const par = [];
+  for (const r of rows) {
+    const reg = svRegion(P, cPar[0] + 8, r[0] + pad + 2, cPar[1] - 8, r[1] - pad - 2);
+    if (!reg) { par.push(null); continue; }
+    const sp = svSplitGlyphs(reg, reg.h, { noSub: true });
+    const v = (await svReadDigits(rec, reg, sp.label, sp.main, 40)).v;
+    par.push(v >= 3 && v <= 6 ? v : null);
+  }
+  sess.par = par;
+  progress("Par を読み取りました");
+  // 合計（前半・後半・全体）
+  const rd = async (r, withP) => {
+    const s = await svGdoReadCell(P, rec, cScore[0] + 8, r[0] + pad, cScore[1] - 8, r[1] - pad, false);
+    let p = null;
+    if (withP) {
+      const reg = svRegion(P, cPutt[0] + 8, r[0] + pad + 2, cPutt[1] - 8, r[1] - pad - 2);
+      if (reg) { const sp = svSplitGlyphs(reg, reg.h, { noSub: true }); p = (await svReadDigits(rec, reg, sp.label, sp.main, 40)).v; }
+    }
+    return { s: s.S, p };
+  };
+  const t = { out: await rd(outSub, true), in: await rd(inSub, true), gross: null };
+  if (totRow[1] - totRow[0] > 30) {
+    const g = await rd(totRow, true);
+    if (g.s != null) t.gross = g;
+  }
+  if (!t.gross && t.out.s != null && t.in.s != null) t.gross = { s: t.out.s + t.in.s, p: null };
+  sess.totals = [t];
+  progress("合計欄を読み取りました");
+  sess.header = await svReadHeaderGdo(sess, rec, hdr);
+  progress("日付・コース名を読み取りました");
+  return sess;
+}
+
+async function svReadHeaderGdo(sess, rec, hdr) {
+  const { P } = sess;
+  const out = { date: null, course: null, lines: [] };
+  try {
+    const reg = svRegion(P, 0, 0, P.w - 1, hdr.y0 - 4);
+    if (!reg) return out;
+    const rr = [];
+    for (let y = 0; y < reg.h; y++) { let c = 0; for (let x = 0; x < reg.w; x++) if (reg.dist[y * reg.w + x] > 90) c++; rr.push(c >= 2); }
+    const lines = svRuns(rr, 12);
+    for (const line of lines.slice(0, 3)) {
+      const cols = []; for (let x = 0; x < reg.w; x++) { let on = false; for (let y = line[0]; y <= line[1]; y++) if (reg.dist[y * reg.w + x] > 90) { on = true; break; } cols.push(on); }
+      const gap = Math.round(P.w * 0.03), segs = []; let s = -1, last = -1;
+      for (let x = 0; x < cols.length; x++) { if (cols[x]) { if (s < 0) s = x; last = x; } else if (s >= 0 && x - last > gap) { segs.push([s, last]); s = -1; } }
+      if (s >= 0) segs.push([s, last]);
+      if (!segs.length) continue;
+      const x1 = line === lines[0] ? segs[segs.length - 1][1] : segs[0][1];   // 1行目はコース名の全体、2行目以降は先頭（日付）だけ
+      const r2 = svRegion(P, Math.max(0, segs[0][0] - 3), Math.max(0, line[0] - 4), x1 + 3, line[1] + 4);
+      if (!r2) continue;
+      const im = svInkRegion(r2, 3, 16);
+      out.lines.push(((await rec.text(im, "jpn", 7)) || "").replace(/\s+/g, ""));
+      if (line !== lines[0]) {
+        try { const d = await rec.digits(im, { psm: 7, whitelist: "0123456789/()-." }); out.lines.push(String(d.text || "").replace(/\s+/g, "")); } catch (e) {}
+      }
+    }
+  } catch (e) { return out; }
+  // 日付は数字専用の読み取りを優先（日本語モデルは桁を誤りやすい）
+  out.lines.sort((a, b) => (/^\d{4}\/\d{1,2}\/\d{1,2}(\(|$)/.test(b) ? 1 : 0) - (/^\d{4}\/\d{1,2}\/\d{1,2}(\(|$)/.test(a) ? 1 : 0));
+  for (const t of out.lines) {
+    const m = t.match(/(20\d{2})年(\d{1,2})月(\d{1,2})日/) || t.match(/(20\d{2})[\/.\-](\d{1,2})[\/.\-](\d{1,2})/);
+    if (m && !out.date) { const mo = +m[2], d = +m[3]; if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) out.date = `${m[1]}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`; }
+  }
+  for (const t of out.lines) {
+    if (/^\d{4}[\/年]/.test(t)) continue;
+    const jp = t.replace(/[^぀-ヿ一-鿿・ー]/g, "");
+    if (jp.length >= 4) { out.course = jp; break; }
+  }
+  return out;
+}
+
+async function svReadPlayerGdo(sess, rec, bi, progress) {
+  const { P, rows, cols, rh } = sess;
+  const pad = Math.round(rh * 0.08);
+  const cells = [];
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    const cell = await svGdoReadCell(P, rec, cols.score[0] + 8, r[0] + pad, cols.score[1] - 8, r[1] - pad, true);
+    cell.p = null; cell.pconf = 0;
+    const reg = svRegion(P, cols.putt[0] + 8, r[0] + pad + 2, cols.putt[1] - 8, r[1] - pad - 2);
+    if (reg) {
+      const sp = svSplitGlyphs(reg, reg.h, { noSub: true });
+      if (sp.main) { const m = await svReadDigits(rec, reg, sp.label, sp.main, 40); cell.p = m.v; cell.pconf = m.conf; }
+    }
+    cells.push(cell);
+    progress && progress(cells.length, rows.length);
+  }
+  return svReconcile(sess.par, cells, sess.totals[0]);
+}
+
 /* ====== ブラウザ側：認識器・画像読込・選手選択 ====== */
 let svWorkers = {};
 async function svGetWorker(lang) {
@@ -2023,6 +2283,8 @@ async function svAnalyzeAny(img, rec, progress) {
   try { sess = await svAnalyze(img, rec, progress); } catch (e) { console.warn("GN analyze", e); }
   if (sess && sess.par && sess.par.filter(x => x).length >= 12) return sess;
   try { sess = await svAnalyzeGora(img, rec, progress); } catch (e) { console.warn("GORA analyze", e); sess = null; }
+  if (sess && sess.par && sess.par.filter(x => x).length >= 12) return sess;
+  try { sess = await svAnalyzeGdo(img, rec, progress); } catch (e) { console.warn("GDO analyze", e); sess = null; }
   if (sess && sess.par && sess.par.filter(x => x).length >= 12) return sess;
   return null;
 }
@@ -4454,12 +4716,16 @@ async function updateHistoryField(id, field, val) {
 
 function toggleHistoryExpand(id) {
   if (expandedHistoryId.has(id)) expandedHistoryId.delete(id); else expandedHistoryId.add(id);
-  renderHistory();
+  const el = document.querySelector(`.hist-item[data-id="${id}"]`);
+  if (el) el.classList.toggle("expanded", expandedHistoryId.has(id));
+  else renderHistory();
 }
 
 function toggleLiveRoundHistoryPreview() {
   liveRoundExpandedInHistory = !liveRoundExpandedInHistory;
-  renderHistory();
+  const w = document.querySelector("#liveRoundQuickBox .hist-drawer-wrap");
+  if (w) w.classList.toggle("open", liveRoundExpandedInHistory);
+  else renderHistory();
 }
 
 function openHistoryRound(id, mode) {
@@ -4544,7 +4810,7 @@ function renderHistory() {
           ${isReviewMode() ? `<button class="mini-btn primary" onclick="event.stopPropagation();exitReviewMode();switchTab('input');">入力へ戻る</button>` : ""}
         </div>
       </div>
-      ${liveRoundExpandedInHistory ? `<div style="margin-top:8px;">${renderScorecardTable(state.currentRound.holes)}</div>` : ""}
+      <div class="hist-drawer-wrap ${liveRoundExpandedInHistory ? "open" : ""}"><div class="hist-drawer-clip"><div style="margin-top:8px;">${renderScorecardTable(state.currentRound.holes)}</div></div></div>
     `;
   } else {
     liveBox.style.display = "none";
@@ -4581,7 +4847,7 @@ function renderHistory() {
     const memoHtml = r.memo ? `<div style="font-size:11px;color:#475569;margin-top:3px;">${r.memo}</div>` : "";
     const strip = hs.map(h => `<i class="${hhCls(h)}"></i>`).join("");
     return `
-      <div class="hist-item ${open ? 'expanded' : ''}">
+      <div class="hist-item ${open ? 'expanded' : ''}" data-id="${r.id}">
         <div class="hist-top" onclick="toggleHistoryExpand(${r.id})">
           <div>
             <div style="font-weight:800;font-size:14px;">${r.course}</div>
@@ -4593,16 +4859,16 @@ function renderHistory() {
             <div style="font-size:12px;color:#6b7280;">${dTxt}・パット ${r.totalPutts}</div>
           </div>
         </div>
-        ${open ? "" : `<div class="hh-strip">${strip}</div>`}
-        <div class="hist-expand-drawer">
-          ${open ? `<div class="hist-date-edit"><input type="date" value="${r.date || ""}" onchange="updateHistoryField(${r.id},'date',this.value)" aria-label="日付"><input type="text" list="courseDatalist" value="${String(r.course || "").replace(/"/g, "&quot;")}" onchange="updateHistoryField(${r.id},'course',this.value)" aria-label="コース"></div>` : ""}
-          ${open ? `<div style="padding:2px 2px 0;">${hhHalf(hs, 0, "OUT")}${hhHalf(hs, 9, "IN")}</div>` : ""}
+        <div class="hh-strip-wrap"><div class="hist-drawer-clip"><div class="hh-strip">${strip}</div></div></div>
+        <div class="hist-drawer-wrap"><div class="hist-drawer-clip"><div class="hist-expand-drawer">
+          <div class="hist-date-edit"><input type="date" value="${r.date || ""}" onchange="updateHistoryField(${r.id},'date',this.value)" aria-label="日付"><input type="text" list="courseDatalist" value="${String(r.course || "").replace(/"/g, "&quot;")}" onchange="updateHistoryField(${r.id},'course',this.value)" aria-label="コース"></div>
+          <div style="padding:2px 2px 0;">${hhHalf(hs, 0, "OUT")}${hhHalf(hs, 9, "IN")}</div>
           <div class="hist-actions">
             <button class="mini-btn primary" onclick="openHistoryRound(${r.id}, 'analytics')">詳細分析</button>
             <button class="mini-btn" onclick="openHistoryRound(${r.id}, 'edit')">編集</button>
             <button class="mini-btn danger" style="margin-left:auto;" onclick="deleteHistoryRound(${r.id})">削除</button>
           </div>
-        </div>
+        </div></div></div>
       </div>
     `;
   }).join("");
