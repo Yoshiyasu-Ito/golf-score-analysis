@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<title>Golf Score & Analytics v5.64</title>
+<title>Golf Score & Analytics v5.73</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root {
@@ -108,9 +108,12 @@
     color: #ffffff;
   }
 
+  .pt-wrap { position:relative; display:inline-block; padding-right:.62em; }
+  .pt-wrap sub { position:absolute; right:0; bottom:.12em; font-size:max(.5em,10px); font-weight:800; line-height:1; opacity:.85; }
+  .pt-wrap sub:empty { display:none; }
   .summary-strip {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 6px;
     margin-top: 7px;
     background: rgba(0,0,0,0.2);
@@ -136,6 +139,11 @@
     font-weight: 800;
   }
   .review-bar.active { display: flex; }
+  #reviewBarText { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .review-bar button { white-space: nowrap; flex-shrink: 0; }
+  .review-bar.editing { background: #f59e0b; color: #3b2200; }
+  .review-bar.editing button { background: #fff !important; color: #3b2200 !important; box-shadow: inset 0 0 0 1px rgba(59,34,0,.25); }
+  body.reviewing::after { content: ""; position: fixed; inset: 0; border: 3px solid #f59e0b; pointer-events: none; z-index: 40; }
 
   main { padding: 12px; max-width: 540px; margin: 0 auto; min-height: calc(100vh - 110px); position: relative; overflow-x: clip; }
   main.swiping .section.active { animation: none; will-change: transform; }
@@ -622,7 +630,9 @@
   .ocr-player { display:flex; gap:8px; align-items:center; width:100%; border:1px solid #cbd5e1; background:#fff; border-radius:10px; padding:6px 8px; margin-bottom:6px; cursor:pointer; }
   .ocr-player canvas { max-width:62%; height:auto; border-radius:6px; }
   .ocr-player b { font-size:20px; margin-left:auto; color:var(--primary); }
-  .hist-date-edit { display:flex; gap:6px; margin:2px 0 8px; }
+  .hist-date-edit { margin:2px 0 8px; }
+  .hist-date-edit .bar-date { flex:0 0 auto; width:116px; padding:6px 6px; }
+  .hist-date-edit .course-select { flex:1 1 0; min-width:0; padding-left:4px; }
   .hist-date-edit input { flex:1; min-width:0; border:1px solid #cbd5e1; border-radius:8px; padding:6px 8px; font-size:13px; font-weight:700; background:#fff; }
   .ocr-cell .h { font-size: 10px; font-weight: 800; color: #64748b; }
   .ocr-cell select, .ocr-cell input {
@@ -651,6 +661,8 @@
     border-radius: 8px;
     transition: background 0.12s;
   }
+  .hist-score { position:relative; display:inline-block; padding-right:17px; font-weight:900; font-size:24px; line-height:1.15; color:var(--primary); }
+  .hist-score sub { position:absolute; right:0; bottom:2px; font-size:11px; font-weight:800; line-height:1; opacity:.85; }
   .hist-top:active { background: #f1f5f9; }
   .hist-item.expanded .hist-top { background: #f8fafc; }
   .hist-drawer-wrap {
@@ -708,19 +720,19 @@
   .hh-strip .hh-b2{background:#d97706}.hh-strip .hh-b3{background:#ea580c}.hh-strip .hh-b4{background:#dc2626}
   .hh-c.hh-u{background:#cfe6f7;color:#075985}.hh-c.hh-p{background:#cdeae6;color:#0b4f49}.hh-c.hh-b1{background:#e1f0c6;color:#3f6212}
   .hh-c.hh-b2{background:#fde3b3;color:#7c4a03}.hh-c.hh-b3{background:#fbcaa6;color:#7a2e0a}.hh-c.hh-b4{background:#f6b5b0;color:#7f1d1d}
-  .hh-grid{display:grid;grid-template-columns:repeat(9,1fr);gap:3px;padding:0 2px}
+  .hh-grid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr)) minmax(0,1.75fr);gap:3px;padding:0 2px;margin-bottom:8px}
+  .hh-no.hh-hn{font-weight:800;color:#334155}
+  .hh-c.hh-sum{background:#f1f5f9;color:#0f172a;box-shadow:inset 0 0 0 1.5px #94a3b8;font-size:20px}
   .hh-no{font-size:10px;color:#64748b;text-align:center}
   .hh-c{position:relative;height:40px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:17px;background:#e2e8f0;color:#475569}
   .hh-c sub{position:absolute;right:3px;bottom:2px;font-size:10px;font-weight:800;line-height:1;opacity:.9}
-  .hh-tot{display:flex;align-items:baseline;gap:12px;margin:6px 4px 12px}.hh-tot b{font-size:13px;width:34px}
-  .hh-tot strong{font-size:26px;line-height:1}.hh-tot span{font-size:17px;font-weight:800}.hh-tot u{text-decoration:none;font-size:14px;margin-left:auto}
 </style>
 </head>
 <body>
 
 <header>
   <div class="header-top">
-    <span class="ver-badge">v5.64</span>
+    <span class="ver-badge">v5.73</span>
     <div class="top-tabs">
       <button class="top-tab-btn active" id="tabBtnInput" onclick="switchTab('input')">入力</button>
       <button class="top-tab-btn" id="tabBtnAnalytics" onclick="switchTab('analytics')">分析</button>
@@ -731,7 +743,7 @@
   <div class="summary-strip">
     <div class="sum-item">
       <div class="lbl">スコア</div>
-      <div class="val"><span class="score-wrap"><span id="hdrScore">-</span><span class="over" id="hdrOver"></span></span></div>
+      <div class="val"><span class="pt-wrap"><span id="hdrScore">-</span><sub id="hdrPutt"></sub></span></div>
       <div class="sub" id="hdrHoles">0 / 18H</div>
     </div>
     <div class="sum-item">
@@ -739,17 +751,12 @@
       <div class="val" id="hdrPred">-</div>
       <div class="sub" id="hdrRange">-</div>
     </div>
-    <div class="sum-item">
-      <div class="lbl">平均パット</div>
-      <div class="val" id="hdrPutt">-</div>
-      <div class="sub" id="hdrPuttDiff">目標差 -</div>
-    </div>
   </div>
 </header>
 
 <div id="reviewBar" class="review-bar">
   <span id="reviewBarText">過去履歴を表示中</span>
-  <button onclick="exitReviewMode()" style="padding:5px 10px;border-radius:6px;border:none;background:#38bdf8;color:#0f172a;font-weight:800;font-size:12px;">現在の入力へ</button>
+  <button onclick="leaveReview()" style="padding:5px 10px;border-radius:6px;border:none;background:#38bdf8;color:#0f172a;font-weight:800;font-size:12px;">現在の入力へ</button>
 </div>
 
 <main id="swipeContainer">
@@ -846,7 +853,7 @@
       <textarea id="editMemoInput" class="field-inp" rows="2" placeholder="メモ" oninput="updateDraftMeta()"></textarea>
       <div class="btn-grid-2">
         <button class="action-btn" style="background:var(--primary);color:#fff;" onclick="saveEditedHistory()">保存</button>
-        <button class="action-btn btn-undo" onclick="exitReviewMode()">現在の入力へ</button>
+        <button class="action-btn btn-undo" onclick="leaveReview()">現在の入力へ</button>
       </div>
     </div>
   </section>
@@ -881,12 +888,12 @@
         <div class="stat-box">
           <div class="k">OUT (1-9H)</div>
           <div class="v" id="stOutScore">-</div>
-          <div class="d" id="stOutSub">Par差 - / パット -</div>
+          <div class="d" id="stOutSub">-</div>
         </div>
         <div class="stat-box">
           <div class="k">IN (10-18H)</div>
           <div class="v" id="stInScore">-</div>
-          <div class="d" id="stInSub">Par差 - / パット -</div>
+          <div class="d" id="stInSub">-</div>
         </div>
       </div>
 
@@ -901,13 +908,14 @@
           <div class="stat-box" style="padding:9px;">
             <div class="k">18H平均</div>
             <div class="v" id="aggAvgScore" style="font-size:18px;">-</div>
-            <div class="d" id="aggBestScore">-</div>
+            <div class="d" id="aggAvgSub">-</div>
           </div>
           <div class="stat-box" style="padding:9px;">
-            <div class="k">平均パット</div>
-            <div class="v" id="aggAvgPutt" style="font-size:18px;">-</div>
-            <div class="d" id="aggPuttSub">-</div>
+            <div class="k">ベスト</div>
+            <div class="v" id="aggBestScore" style="font-size:18px;">-</div>
+            <div class="d" id="aggBestSub">-</div>
           </div>
+        </div>
         </div>
       </div>
 
@@ -991,7 +999,7 @@
       <div class="card-title">
         <span id="trendTitleText">上達の推移（スコア）</span>
         <select id="trendMetricSelect" onchange="changeTrendMetric(this.value)" style="font-size:11px;font-weight:800;padding:4px 6px;border-radius:6px;border:1px solid var(--border);background:#f8fafc;">
-          <option value="score">トータルスコア</option><option value="putt">平均パット数</option><option value="fw_rate">FW・ラフ率</option>
+          <option value="score">トータルスコア</option><option value="putt">パット数</option><option value="fw_rate">FW・ラフ率</option>
         </select>
         <select id="trendRangeSelect" onchange="changeTrendRange(this.value)" style="font-size:11px;font-weight:800;padding:4px 6px;border-radius:6px;border:1px solid var(--border);background:#f8fafc;">
           <option value="n12">直近12回</option><option value="n24">直近24回</option><option value="y1">直近1年</option><option value="y3">直近3年</option><option value="all">全期間</option>
@@ -3403,16 +3411,20 @@ function renderInput() {
   const editCard = document.getElementById("editSaveCard");
   if (sharedViewRound !== null) {
     revBar.classList.add("active");
+    revBar.classList.remove("editing");
+    document.body.classList.remove("reviewing");
     document.getElementById("reviewBarText").textContent = `共有データ閲覧中: ${active.course}`;
     editCard.style.display = "none";
   } else if (reviewDraft !== null) {
-    revBar.classList.add("active");
-    document.getElementById("reviewBarText").textContent = `過去履歴編集中: ${active.date} ${active.course}`;
+    revBar.classList.add("active", "editing");
+    document.body.classList.add("reviewing");
+    document.getElementById("reviewBarText").textContent = `${(active.date || '').replace(/-/g, '/')}　${active.course}`;
     editCard.style.display = "block";
     document.getElementById("editDateInput").value = active.date || "";
     document.getElementById("editMemoInput").value = active.memo || "";
   } else {
-    revBar.classList.remove("active");
+    revBar.classList.remove("active", "editing");
+    document.body.classList.remove("reviewing");
     editCard.style.display = "none";
   }
 }
@@ -3523,6 +3535,12 @@ function calcParAvg(played, parTarget) {
   };
 }
 
+// 1ラウンドの18H換算パット数（9ホール以上入力したものだけ）
+function roundPutt18(r) {
+  const ph = (r.holes || []).filter(h => h.putts !== null);
+  return ph.length >= 9 ? ph.reduce((a, b) => a + b.putts, 0) / ph.length * 18 : null;
+}
+
 function calcMetrics(holes) {
   const played = holes.filter(h => h.strokes !== null);
   const n = played.length;
@@ -3546,6 +3564,8 @@ function calcMetrics(holes) {
   const puttHoles = played.filter(h => h.putts !== null);
   const totalPutts = puttHoles.reduce((a, b) => a + b.putts, 0);
   const avgPutt = puttHoles.length ? (totalPutts / puttHoles.length) : null;
+  const putt18 = avgPutt !== null ? avgPutt * 18 : null;
+  const puttN = puttHoles.length;
 
   const targetMap = { near: 1, mid: 2, far: 3 };
   const diffHoles = played.filter(h => h.putts !== null && h.firstPutt && targetMap[h.firstPutt] !== undefined);
@@ -3569,7 +3589,7 @@ function calcMetrics(holes) {
   return {
     n, totalStrokes, totalPar, overPar,
     predScore, lowScore, highScore,
-    totalPutts, avgPutt, puttDiffAvg,
+    totalPutts, avgPutt, putt18, puttN, puttDiffAvg,
     par3: calcParAvg(played, 3),
     par4: calcParAvg(played, 4),
     par5: calcParAvg(played, 5),
@@ -3891,8 +3911,7 @@ function renderHeaderAndAnalytics() {
   const parDiffStr = activeMetrics.n
     ? (activeMetrics.overPar > 0 ? `+${activeMetrics.overPar}` : (activeMetrics.overPar === 0 ? "E" : `${activeMetrics.overPar}`))
     : "E";
-  document.getElementById("hdrOver").textContent = activeMetrics.n ? parDiffStr : "";
-  document.getElementById("hdrHoles").textContent = `${activeMetrics.n}/18H`;
+  document.getElementById("hdrHoles").textContent = activeMetrics.n ? `${activeMetrics.n}/18H ・ ${parDiffStr}` : "0/18H";
 
   if (activeMetrics.predScore !== null) {
     document.getElementById("hdrPred").textContent = activeMetrics.n < 18 ? `${activeMetrics.predScore}` : `${activeMetrics.totalStrokes}`;
@@ -3903,13 +3922,7 @@ function renderHeaderAndAnalytics() {
     document.getElementById("hdrPred").textContent = "-";
     document.getElementById("hdrRange").textContent = "-";
   }
-  document.getElementById("hdrPutt").textContent = activeMetrics.avgPutt !== null ? activeMetrics.avgPutt.toFixed(1) : "-";
-  if (activeMetrics.puttDiffAvg !== null) {
-    const sign = activeMetrics.puttDiffAvg > 0 ? "+" : "";
-    document.getElementById("hdrPuttDiff").textContent = `目標差 ${sign}${activeMetrics.puttDiffAvg.toFixed(1)}`;
-  } else {
-    document.getElementById("hdrPuttDiff").textContent = "目標差 -";
-  }
+  document.getElementById("hdrPutt").textContent = activeMetrics.puttN ? `${activeMetrics.totalPutts}` : "";
 
   // Top-level Scope Control Sync
   const targetSel = document.getElementById("scopeTargetSelect");
@@ -3960,14 +3973,14 @@ function renderHeaderAndAnalytics() {
     aggBox.style.display = "none";
     scWrap.style.display = "block";
 
-    document.getElementById("stOutScore").textContent = m.outHalf && m.outHalf.count ? `${m.outHalf.strokes}` : "-";
+    document.getElementById("stOutScore").innerHTML = m.outHalf && m.outHalf.count ? `<span class="pt-wrap">${m.outHalf.strokes}<sub>${m.outHalf.putts}</sub></span>` : "-";
     document.getElementById("stOutSub").textContent = m.outHalf && m.outHalf.count
-      ? `Par差 ${m.outHalf.diff >= 0 ? '+' + m.outHalf.diff : m.outHalf.diff} / パット ${m.outHalf.putts}`
+      ? `Par差 ${m.outHalf.diff >= 0 ? '+' + m.outHalf.diff : m.outHalf.diff}`
       : "-";
 
-    document.getElementById("stInScore").textContent = m.inHalf && m.inHalf.count ? `${m.inHalf.strokes}` : "-";
+    document.getElementById("stInScore").innerHTML = m.inHalf && m.inHalf.count ? `<span class="pt-wrap">${m.inHalf.strokes}<sub>${m.inHalf.putts}</sub></span>` : "-";
     document.getElementById("stInSub").textContent = m.inHalf && m.inHalf.count
-      ? `Par差 ${m.inHalf.diff >= 0 ? '+' + m.inHalf.diff : m.inHalf.diff} / パット ${m.inHalf.putts}`
+      ? `Par差 ${m.inHalf.diff >= 0 ? '+' + m.inHalf.diff : m.inHalf.diff}`
       : "-";
 
     scWrap.innerHTML = "";
@@ -3980,20 +3993,25 @@ function renderHeaderAndAnalytics() {
     const full18 = scopedRounds.filter(r => r.holes.filter(h => h.strokes !== null).length === 18);
     document.getElementById("aggRoundsCnt").textContent = `${scopedRounds.length}件`;
     document.getElementById("aggHolesCnt").textContent = `計 ${m.n}H`;
+    const ptWrap = (v, p) => `<span class="pt-wrap">${v}<sub>${p === null ? "" : p}</sub></span>`;
+    const fmtP = x => x === null ? null : (Math.abs(x - Math.round(x)) < 0.05 ? `${Math.round(x)}` : x.toFixed(1));
     if (full18.length) {
       const totals = full18.map(r => r.holes.reduce((a, b) => a + (b.strokes || 0), 0));
       const avg = (totals.reduce((a, b) => a + b, 0) / totals.length).toFixed(1);
-      const best = Math.min(...totals);
-      document.getElementById("aggAvgScore").textContent = avg;
-      document.getElementById("aggBestScore").textContent = `ベスト ${best}`;
+      const p18s = scopedRounds.map(roundPutt18).filter(x => x !== null);
+      const pAvg = p18s.length ? p18s.reduce((a, b) => a + b, 0) / p18s.length : null;
+      document.getElementById("aggAvgScore").innerHTML = ptWrap(avg, fmtP(pAvg));
+      document.getElementById("aggAvgSub").textContent = `18H完走 ${full18.length}件`;
+      const bi = totals.indexOf(Math.min(...totals));
+      const br = full18[bi];
+      document.getElementById("aggBestScore").innerHTML = ptWrap(totals[bi], fmtP(roundPutt18(br)));
+      document.getElementById("aggBestSub").textContent = (br.date || "").slice(5).replace("-", "/");
     } else {
       document.getElementById("aggAvgScore").textContent = "-";
-      document.getElementById("aggBestScore").textContent = "18Hデータなし";
+      document.getElementById("aggAvgSub").textContent = "18Hデータなし";
+      document.getElementById("aggBestScore").textContent = "-";
+      document.getElementById("aggBestSub").textContent = "-";
     }
-    document.getElementById("aggAvgPutt").textContent = m.avgPutt !== null ? m.avgPutt.toFixed(1) : "-";
-    document.getElementById("aggPuttSub").textContent = m.puttDiffAvg !== null
-      ? `目標差 ${m.puttDiffAvg > 0 ? '+' : ''}${m.puttDiffAvg.toFixed(1)}`
-      : "-";
   }
 
   // Priority 2: Score Distribution
@@ -4111,7 +4129,7 @@ function renderTrendChart() {
 
   const titleMap = {
     score: "上達の推移（トータルスコア）",
-    putt: "上達の推移（平均パット数）",
+    putt: "上達の推移（パット数）",
     fw_rate: "上達の推移（FW・ラフに収まった割合 %）",
     tee_miss: "上達の推移（ティーミス率 %）",
     double_plus: "上達の推移（ダボ以上ホール数）"
@@ -4130,9 +4148,9 @@ function renderTrendChart() {
       label = `${val}`;
     } else if (metric === "putt") {
       const pHoles = holes.filter(h => h.putts !== null);
-      if (pHoles.length) {
-        val = pHoles.reduce((a, b) => a + b.putts, 0) / pHoles.length;
-        label = val.toFixed(2);
+      if (pHoles.length >= 9) {
+        val = pHoles.reduce((a, b) => a + b.putts, 0) / pHoles.length * 18;
+        label = `${Math.round(val)}`;
       }
     } else if (metric === "fw_rate") {
       const dr = holes.filter(h => h.par !== 3 && h.tee && h.tee !== "no_dr");
@@ -4166,7 +4184,7 @@ function renderTrendChart() {
   const vals = dataPoints.map(d => d.val);
   const rawMin = Math.min(...vals);
   const rawMax = Math.max(...vals);
-  const pad = metric === "putt" ? 0.2 : ((metric === "tee_miss" || metric === "fw_rate") ? 8 : 2);
+  const pad = metric === "putt" ? 2 : ((metric === "tee_miss" || metric === "fw_rate") ? 8 : 2);
   let minS = Math.max(0, rawMin - pad);
   let maxS = rawMax + pad;
   if (metric === "score") {
@@ -4197,7 +4215,7 @@ function renderTrendChart() {
       out += `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="${c}" stroke-width="1.3" stroke-dasharray="3,2" opacity="0.7"/>`;
       out += `<text x="${padL - 5}" y="${y + 4}" font-size="10" font-weight="900" fill="${c}" text-anchor="end">${v}</text>`;
     } else {
-      const axisTxt = metric === "putt" ? v.toFixed(1) : `${Math.round(v)}`;
+      const axisTxt = `${Math.round(v)}`;
       out += `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#e5e7eb" stroke-width="1"/>`;
       out += `<text x="${padL - 5}" y="${y + 4}" font-size="10" fill="#9ca3af" text-anchor="end">${axisTxt}</text>`;
     }
@@ -4700,6 +4718,23 @@ function startNewRound() {
 /* ==========================================================================
    History Tab Inline Expandable Scorecard & Safe Return
    ========================================================================== */
+function histCourseOptions(cur) {
+  const esc = v => String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  const list = [...(state.courses || [])];
+  if (cur && !list.includes(cur)) list.unshift(cur);
+  return list.map(c => `<option value="${esc(c)}"${c === cur ? " selected" : ""}>${esc(c)}</option>`).join("") + '<option value="__new__">＋ 新しいコース</option>';
+}
+
+async function histCourseChange(id, sel) {
+  let v = sel.value;
+  if (v === "__new__") {
+    const name = prompt("コース名を入力");
+    if (!name || !name.trim()) { renderHistory(); return; }
+    v = name;
+  }
+  await updateHistoryField(id, "course", v);
+}
+
 async function updateHistoryField(id, field, val) {
   const r = state.history.find(x => x.id === id);
   if (!r) return;
@@ -4746,9 +4781,29 @@ function openHistoryRound(id, mode) {
 }
 
 function saveEditedHistory() {
-  if (!reviewDraft) return;
+  if (!reviewDraft) return false;
   const idx = state.history.findIndex(r => r.id === reviewDraft.id);
-  if (idx === -1) return;
+  if (idx === -1) return false;
+
+  if (state.advancedInput) {
+    const teeM = [], putM = [];
+    reviewDraft.holes.forEach(h => {
+      if (h.strokes === null) return;
+      const ms = advMissing(h);
+      if (ms.includes("ティー")) teeM.push(h.hole + "H");
+      if (ms.includes("1stパット")) putM.push(h.hole + "H");
+    });
+    if (teeM.length || putM.length) {
+      const parts = [];
+      if (teeM.length) parts.push("ティー " + teeM.join(" "));
+      if (putM.length) parts.push("1stパット " + putM.join(" "));
+      if (!confirm("未入力\n" + parts.join("\n") + "\n\nOK：このまま保存\nキャンセル：入力に戻る")) {
+        const first = reviewDraft.holes.findIndex(h => h.strokes !== null && advMissing(h).length > 0);
+        if (first >= 0) { state.curHoleIdx = first; renderAll(); switchTab('input'); }
+        return false;
+      }
+    }
+  }
 
   reviewDraft.date = document.getElementById("editDateInput").value || reviewDraft.date;
   reviewDraft.memo = document.getElementById("editMemoInput").value || "";
@@ -4759,10 +4814,42 @@ function saveEditedHistory() {
   reviewDraft.outStrokes = m.outHalf ? m.outHalf.strokes : 0;
   reviewDraft.inStrokes = m.inHalf ? m.inHalf.strokes : 0;
 
+  const id = reviewDraft.id;
   state.history[idx] = JSON.parse(JSON.stringify(reviewDraft));
   saveState();
+  exitReviewMode();
+  expandedHistoryId.add(id);
   renderAll();
-  alert("保存しました。");
+  switchTab('history');
+  return true;
+}
+
+// 変更があるか：履歴の元データと下書きを比べる
+function isDraftDirty() {
+  if (!reviewDraft) return false;
+  const orig = state.history.find(r => r.id === reviewDraft.id);
+  if (!orig) return false;
+  const pick = r => JSON.stringify([r.date || "", r.course || "", r.memo || "", r.holes]);
+  const d = JSON.parse(JSON.stringify(reviewDraft));
+  const di = document.getElementById("editDateInput"), mi = document.getElementById("editMemoInput");
+  if (di && di.value) d.date = di.value;
+  if (mi) d.memo = mi.value || "";
+  return pick(d) !== pick(orig);
+}
+
+// 編集中の画面を離れる：変更があれば保存するか尋ねる
+async function leaveReview(toTab) {
+  if (isDraftDirty()) {
+    const c = await askChoice("変更が保存されていません", [
+      { label: "保存して戻る", value: "save", primary: true },
+      { label: "保存せず戻る", value: "discard" },
+      { label: "続けて編集", value: "stay" }
+    ]);
+    if (c === "stay") return;
+    if (c === "save") { if (saveEditedHistory() && toTab === "input") { /* 履歴で確認できるのでそのまま */ } return; }
+  }
+  exitReviewMode();
+  if (toTab) switchTab(toTab);
 }
 
 function deleteHistoryRound(id) {
@@ -4807,7 +4894,7 @@ function renderHistory() {
           <div style="font-size:11px;color:#64748b;margin-top:2px;">消化 ${liveM.n}/18H / 打数 ${liveM.n ? liveM.totalStrokes : "-"} / パット ${liveM.totalPutts}</div>
         </div>
         <div style="display:flex;gap:5px;align-items:center;">
-          ${isReviewMode() ? `<button class="mini-btn primary" onclick="event.stopPropagation();exitReviewMode();switchTab('input');">入力へ戻る</button>` : ""}
+          ${isReviewMode() ? `<button class="mini-btn primary" onclick="event.stopPropagation();leaveReview('input');">入力へ戻る</button>` : ""}
         </div>
       </div>
       <div class="hist-drawer-wrap ${liveRoundExpandedInHistory ? "open" : ""}"><div class="hist-drawer-clip"><div style="margin-top:8px;">${renderScorecardTable(state.currentRound.holes)}</div></div></div>
@@ -4851,21 +4938,20 @@ function renderHistory() {
         <div class="hist-top" onclick="toggleHistoryExpand(${r.id})">
           <div>
             <div style="font-weight:800;font-size:14px;">${r.course}</div>
-            <div style="font-size:12px;color:#6b7280;">${r.date} / ${r.holesPlayed}H</div>
+            <div style="font-size:12px;color:#6b7280;">${r.date} / ${r.holesPlayed}H / ${dTxt}</div>
             ${memoHtml}
           </div>
           <div style="text-align:right;">
-            <div style="font-weight:900;font-size:22px;line-height:1.1;color:var(--primary);">${r.totalStrokes}</div>
-            <div style="font-size:12px;color:#6b7280;">${dTxt}・パット ${r.totalPutts}</div>
+            <div class="hist-score">${r.totalStrokes}<sub>${r.totalPutts}</sub></div>
           </div>
         </div>
         <div class="hh-strip-wrap"><div class="hist-drawer-clip"><div class="hh-strip">${strip}</div></div></div>
         <div class="hist-drawer-wrap"><div class="hist-drawer-clip"><div class="hist-expand-drawer">
-          <div class="hist-date-edit"><input type="date" value="${r.date || ""}" onchange="updateHistoryField(${r.id},'date',this.value)" aria-label="日付"><input type="text" list="courseDatalist" value="${String(r.course || "").replace(/"/g, "&quot;")}" onchange="updateHistoryField(${r.id},'course',this.value)" aria-label="コース"></div>
+          <div class="course-bar hist-date-edit"><select class="course-select" onchange="histCourseChange(${r.id},this)" aria-label="コース">${histCourseOptions(r.course)}</select><input class="bar-date" type="date" value="${r.date || ""}" onchange="updateHistoryField(${r.id},'date',this.value)" aria-label="日付"></div>
           <div style="padding:2px 2px 0;">${hhHalf(hs, 0, "OUT")}${hhHalf(hs, 9, "IN")}</div>
           <div class="hist-actions">
-            <button class="mini-btn primary" onclick="openHistoryRound(${r.id}, 'analytics')">詳細分析</button>
             <button class="mini-btn" onclick="openHistoryRound(${r.id}, 'edit')">編集</button>
+            <button class="mini-btn primary" onclick="openHistoryRound(${r.id}, 'analytics')">分析</button>
             <button class="mini-btn danger" style="margin-left:auto;" onclick="deleteHistoryRound(${r.id})">削除</button>
           </div>
         </div></div></div>
@@ -4889,7 +4975,7 @@ function hhHalf(holes, off, name) {
   const pt = hs.reduce((a, h) => a + (h.putts || 0), 0);
   const nos = hs.map(h => `<div class="hh-no">${h.hole}</div>`).join("");
   const cells = hs.map(h => `<div class="hh-c ${hhCls(h)}">${h.strokes === null ? "-" : h.strokes}${h.putts != null ? `<sub>${h.putts}</sub>` : ""}</div>`).join("");
-  return `<div class="hh-grid">${nos}${cells}</div><div class="hh-tot"><b>${name}</b><strong>${sc}</strong><span>${d > 0 ? "+" + d : (d === 0 ? "E" : d)}</span><u>パット ${pt}</u></div>`;
+  return `<div class="hh-grid">${nos}<div class="hh-no hh-hn">${name}</div>${cells}<div class="hh-c hh-sum">${sc}<sub>${pt}</sub></div></div>`;
 }
 
 function exportBackupJson() {
