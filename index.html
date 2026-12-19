@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<title>Golf Score & Analytics v5.74</title>
+<title>Golf Score & Analytics v5.76</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root {
@@ -113,8 +113,10 @@
   .pt-wrap sub:empty { display:none; }
   .summary-strip {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 6px;
+    grid-template-columns: auto auto;
+    justify-content: center;
+    column-gap: 44px;
+    gap: 6px 44px;
     margin-top: 7px;
     background: rgba(0,0,0,0.2);
     padding: 5px 8px;
@@ -632,7 +634,7 @@
   .ocr-player b { font-size:20px; margin-left:auto; color:var(--primary); }
   .hist-date-edit { margin:2px 0 8px; }
   .hist-date-edit .bar-date { flex:0 0 auto; width:116px; padding:6px 6px; }
-  .hist-date-edit .course-select { flex:1 1 0; min-width:0; padding-left:4px; }
+  .hist-date-edit .course-select { flex:1 1 0; min-width:0; padding-left:4px; font-size:12px !important; letter-spacing:-.02em; }
   .hist-date-edit input { flex:1; min-width:0; border:1px solid #cbd5e1; border-radius:8px; padding:6px 8px; font-size:13px; font-weight:700; background:#fff; }
   .ocr-cell .h { font-size: 10px; font-weight: 800; color: #64748b; }
   .ocr-cell select, .ocr-cell input {
@@ -733,7 +735,7 @@
 
 <header>
   <div class="header-top">
-    <span class="ver-badge">v5.74</span>
+    <span class="ver-badge">v5.76</span>
     <div class="top-tabs">
       <button class="top-tab-btn active" id="tabBtnInput" onclick="switchTab('input')">入力</button>
       <button class="top-tab-btn" id="tabBtnAnalytics" onclick="switchTab('analytics')">分析</button>
@@ -819,15 +821,6 @@
       <div class="nav-actions shot-next"><button class="action-btn btn-next" onclick="setStep('score')">スコアへ →</button></div>
       </div>
       <div id="stepScore">
-      <div class="card-title"><span>パット</span></div>
-      <div class="pm-box">
-        <button class="pm-btn" onclick="adjustPutts(-1)">－</button>
-        <div class="pm-display" id="puttDisplayBox">
-          <div class="pm-main-val" id="puttMainVal">-</div>
-        </div>
-        <button class="pm-btn" onclick="adjustPutts(1)">＋</button>
-      </div>
-
       <div class="card-title"><span>打数</span></div>
       <div class="pm-box">
         <button class="pm-btn" onclick="adjustStrokes(-1)">－</button>
@@ -836,6 +829,15 @@
           <div class="pm-side-tag" id="strokeSideTag">E</div>
         </div>
         <button class="pm-btn" onclick="adjustStrokes(1)">＋</button>
+      </div>
+
+      <div class="card-title"><span>パット</span></div>
+      <div class="pm-box">
+        <button class="pm-btn" onclick="adjustPutts(-1)">－</button>
+        <div class="pm-display" id="puttDisplayBox">
+          <div class="pm-main-val" id="puttMainVal">-</div>
+        </div>
+        <button class="pm-btn" onclick="adjustPutts(1)">＋</button>
       </div>
 
       <div id="roundMemoWrap" style="display:none;margin-bottom:8px;">
@@ -911,7 +913,7 @@
             <div class="v" id="aggAvgScore" style="font-size:18px;">-</div>
             <div class="d" id="aggAvgSub">-</div>
           </div>
-          <div class="stat-box" style="padding:9px;">
+          <div class="stat-box" id="aggBestBox" style="padding:9px;cursor:pointer;" onclick="showBestRound()">
             <div class="k">ベスト</div>
             <div class="v" id="aggBestScore" style="font-size:18px;">-</div>
             <div class="d" id="aggBestSub">-</div>
@@ -3919,13 +3921,13 @@ function renderHeaderAndAnalytics() {
   const parDiffStr = activeMetrics.n
     ? (activeMetrics.overPar > 0 ? `+${activeMetrics.overPar}` : (activeMetrics.overPar === 0 ? "E" : `${activeMetrics.overPar}`))
     : "E";
-  document.getElementById("hdrHoles").textContent = activeMetrics.n ? `${activeMetrics.n}/18H ・ ${parDiffStr}` : "0/18H";
+  document.getElementById("hdrHoles").textContent = `${activeMetrics.n}/18H`;
 
   if (activeMetrics.predScore !== null) {
     document.getElementById("hdrPred").textContent = activeMetrics.n < 18 ? `${activeMetrics.predScore}` : `${activeMetrics.totalStrokes}`;
     document.getElementById("hdrRange").textContent = activeMetrics.n < 18
       ? `${activeMetrics.lowScore} - ${activeMetrics.highScore}`
-      : `${parDiffStr}`;
+      : "確定";
   } else {
     document.getElementById("hdrPred").textContent = "-";
     document.getElementById("hdrRange").textContent = "-";
@@ -4013,12 +4015,14 @@ function renderHeaderAndAnalytics() {
       const bi = totals.indexOf(Math.min(...totals));
       const br = full18[bi];
       document.getElementById("aggBestScore").innerHTML = ptWrap(totals[bi], fmtP(roundPutt18(br)));
-      document.getElementById("aggBestSub").textContent = (br.date || "").slice(5).replace("-", "/");
+      document.getElementById("aggBestSub").textContent = (br.date || "").slice(5).replace("-", "/") + " ›";
+      aggBestRoundId = br.id;
     } else {
       document.getElementById("aggAvgScore").textContent = "-";
       document.getElementById("aggAvgSub").textContent = "18Hデータなし";
       document.getElementById("aggBestScore").textContent = "-";
       document.getElementById("aggBestSub").textContent = "-";
+      aggBestRoundId = null;
     }
   }
 
@@ -4771,6 +4775,21 @@ function toggleLiveRoundHistoryPreview() {
   else renderHistory();
 }
 
+let aggBestRoundId = null;
+// ベスト：そのラウンドを履歴で開く
+function showBestRound() {
+  if (aggBestRoundId == null) return;
+  const f = document.getElementById("filterCourse");
+  if (f) f.value = "ALL";
+  expandedHistoryId.add(aggBestRoundId);
+  renderHistory();
+  switchTab("history");
+  setTimeout(() => {
+    const el = document.querySelector(`.hist-item[data-id="${aggBestRoundId}"]`);
+    if (el) el.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, 120);
+}
+
 function openHistoryRound(id, mode) {
   const found = state.history.find(r => r.id === id);
   if (!found) return;
@@ -4959,7 +4978,7 @@ function renderHistory() {
           <div style="padding:2px 2px 0;">${hhHalf(hs, 0, "OUT")}${hhHalf(hs, 9, "IN")}</div>
           <div class="hist-actions">
             <button class="mini-btn" onclick="openHistoryRound(${r.id}, 'edit')">編集</button>
-            <button class="mini-btn primary" onclick="openHistoryRound(${r.id}, 'analytics')">分析</button>
+            <button class="mini-btn" onclick="openHistoryRound(${r.id}, 'analytics')">分析</button>
             <button class="mini-btn danger" style="margin-left:auto;" onclick="deleteHistoryRound(${r.id})">削除</button>
           </div>
         </div></div></div>
