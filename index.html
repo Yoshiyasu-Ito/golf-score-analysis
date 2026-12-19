@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<title>Golf Score & Analytics v5.73</title>
+<title>Golf Score & Analytics v5.74</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root {
@@ -108,8 +108,8 @@
     color: #ffffff;
   }
 
-  .pt-wrap { position:relative; display:inline-block; padding-right:.62em; }
-  .pt-wrap sub { position:absolute; right:0; bottom:.12em; font-size:max(.5em,10px); font-weight:800; line-height:1; opacity:.85; }
+  .pt-wrap { display:inline-flex; align-items:flex-end; gap:2px; vertical-align:baseline; }
+  .pt-wrap sub { font-size:max(.5em,10px); font-weight:800; line-height:1; opacity:.85; margin-bottom:.12em; }
   .pt-wrap sub:empty { display:none; }
   .summary-strip {
     display: grid;
@@ -661,8 +661,9 @@
     border-radius: 8px;
     transition: background 0.12s;
   }
-  .hist-score { position:relative; display:inline-block; padding-right:17px; font-weight:900; font-size:24px; line-height:1.15; color:var(--primary); }
-  .hist-score sub { position:absolute; right:0; bottom:2px; font-size:11px; font-weight:800; line-height:1; opacity:.85; }
+  .hist-score { display:inline-flex; align-items:flex-end; gap:2px; font-weight:900; font-size:24px; line-height:1.15; color:var(--primary); }
+  .hist-score sub { font-size:11px; font-weight:800; line-height:1; opacity:.85; margin-bottom:3px; }
+  .hist-score sub:empty { display:none; }
   .hist-top:active { background: #f1f5f9; }
   .hist-item.expanded .hist-top { background: #f8fafc; }
   .hist-drawer-wrap {
@@ -732,7 +733,7 @@
 
 <header>
   <div class="header-top">
-    <span class="ver-badge">v5.73</span>
+    <span class="ver-badge">v5.74</span>
     <div class="top-tabs">
       <button class="top-tab-btn active" id="tabBtnInput" onclick="switchTab('input')">入力</button>
       <button class="top-tab-btn" id="tabBtnAnalytics" onclick="switchTab('analytics')">分析</button>
@@ -3535,13 +3536,20 @@ function calcParAvg(played, parTarget) {
   };
 }
 
+// パットが入力されているか（全ホール0は未入力と同じ扱い）
+function puttsEntered(holes) {
+  return (holes || []).some(h => h.putts > 0);
+}
+
 // 1ラウンドの18H換算パット数（9ホール以上入力したものだけ）
 function roundPutt18(r) {
+  if (!puttsEntered(r.holes)) return null;
   const ph = (r.holes || []).filter(h => h.putts !== null);
   return ph.length >= 9 ? ph.reduce((a, b) => a + b.putts, 0) / ph.length * 18 : null;
 }
 
 function calcMetrics(holes) {
+  if (!puttsEntered(holes)) holes = holes.map(h => h.putts === null ? h : { ...h, putts: null });
   const played = holes.filter(h => h.strokes !== null);
   const n = played.length;
   const totalStrokes = played.reduce((a, b) => a + b.strokes, 0);
@@ -3944,7 +3952,7 @@ function renderHeaderAndAnalytics() {
   }
   const isSingleRound = (state.analyticsScopeTarget === "round" || sharedViewRound !== null);
   const scopedRounds = getScopedRounds();
-  const combinedHoles = scopedRounds.flatMap(r => r.holes || []);
+  const combinedHoles = scopedRounds.flatMap(r => puttsEntered(r.holes) ? (r.holes || []) : (r.holes || []).map(h => ({ ...h, putts: null })));
   const m = calcMetrics(combinedHoles);
 
   if (isSingleRound) {
@@ -3973,12 +3981,12 @@ function renderHeaderAndAnalytics() {
     aggBox.style.display = "none";
     scWrap.style.display = "block";
 
-    document.getElementById("stOutScore").innerHTML = m.outHalf && m.outHalf.count ? `<span class="pt-wrap">${m.outHalf.strokes}<sub>${m.outHalf.putts}</sub></span>` : "-";
+    document.getElementById("stOutScore").innerHTML = m.outHalf && m.outHalf.count ? `<span class="pt-wrap">${m.outHalf.strokes}<sub>${m.puttN ? m.outHalf.putts : ""}</sub></span>` : "-";
     document.getElementById("stOutSub").textContent = m.outHalf && m.outHalf.count
       ? `Par差 ${m.outHalf.diff >= 0 ? '+' + m.outHalf.diff : m.outHalf.diff}`
       : "-";
 
-    document.getElementById("stInScore").innerHTML = m.inHalf && m.inHalf.count ? `<span class="pt-wrap">${m.inHalf.strokes}<sub>${m.inHalf.putts}</sub></span>` : "-";
+    document.getElementById("stInScore").innerHTML = m.inHalf && m.inHalf.count ? `<span class="pt-wrap">${m.inHalf.strokes}<sub>${m.puttN ? m.inHalf.putts : ""}</sub></span>` : "-";
     document.getElementById("stInSub").textContent = m.inHalf && m.inHalf.count
       ? `Par差 ${m.inHalf.diff >= 0 ? '+' + m.inHalf.diff : m.inHalf.diff}`
       : "-";
@@ -4147,7 +4155,7 @@ function renderTrendChart() {
       val = r.totalStrokes;
       label = `${val}`;
     } else if (metric === "putt") {
-      const pHoles = holes.filter(h => h.putts !== null);
+      const pHoles = puttsEntered(holes) ? holes.filter(h => h.putts !== null) : [];
       if (pHoles.length >= 9) {
         val = pHoles.reduce((a, b) => a + b.putts, 0) / pHoles.length * 18;
         label = `${Math.round(val)}`;
@@ -4942,7 +4950,7 @@ function renderHistory() {
             ${memoHtml}
           </div>
           <div style="text-align:right;">
-            <div class="hist-score">${r.totalStrokes}<sub>${r.totalPutts}</sub></div>
+            <div class="hist-score">${r.totalStrokes}<sub>${puttsEntered(r.holes) ? r.totalPutts : ""}</sub></div>
           </div>
         </div>
         <div class="hh-strip-wrap"><div class="hist-drawer-clip"><div class="hh-strip">${strip}</div></div></div>
@@ -4972,10 +4980,11 @@ function hhHalf(holes, off, name) {
   if (!pl.length) return "";
   const sc = pl.reduce((a, h) => a + h.strokes, 0);
   const d = sc - pl.reduce((a, h) => a + h.par, 0);
-  const pt = hs.reduce((a, h) => a + (h.putts || 0), 0);
+  const hasP = puttsEntered(holes);
+  const pt = hasP ? hs.reduce((a, h) => a + (h.putts || 0), 0) : "";
   const nos = hs.map(h => `<div class="hh-no">${h.hole}</div>`).join("");
-  const cells = hs.map(h => `<div class="hh-c ${hhCls(h)}">${h.strokes === null ? "-" : h.strokes}${h.putts != null ? `<sub>${h.putts}</sub>` : ""}</div>`).join("");
-  return `<div class="hh-grid">${nos}<div class="hh-no hh-hn">${name}</div>${cells}<div class="hh-c hh-sum">${sc}<sub>${pt}</sub></div></div>`;
+  const cells = hs.map(h => `<div class="hh-c ${hhCls(h)}">${h.strokes === null ? "-" : h.strokes}${h.putts != null && hasP ? `<sub>${h.putts}</sub>` : ""}</div>`).join("");
+  return `<div class="hh-grid">${nos}<div class="hh-no hh-hn">${name}</div>${cells}<div class="hh-c hh-sum">${sc}${hasP ? `<sub>${pt}</sub>` : ""}</div></div>`;
 }
 
 function exportBackupJson() {
