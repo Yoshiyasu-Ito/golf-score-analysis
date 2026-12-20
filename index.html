@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<title>Golf Score & Analytics v5.76</title>
+<title>Golf Score & Analytics v5.77</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root {
@@ -735,7 +735,7 @@
 
 <header>
   <div class="header-top">
-    <span class="ver-badge">v5.76</span>
+    <span class="ver-badge">v5.77</span>
     <div class="top-tabs">
       <button class="top-tab-btn active" id="tabBtnInput" onclick="switchTab('input')">入力</button>
       <button class="top-tab-btn" id="tabBtnAnalytics" onclick="switchTab('analytics')">分析</button>
@@ -3926,7 +3926,7 @@ function renderHeaderAndAnalytics() {
   if (activeMetrics.predScore !== null) {
     document.getElementById("hdrPred").textContent = activeMetrics.n < 18 ? `${activeMetrics.predScore}` : `${activeMetrics.totalStrokes}`;
     document.getElementById("hdrRange").textContent = activeMetrics.n < 18
-      ? `${activeMetrics.lowScore} - ${activeMetrics.highScore}`
+      ? `${activeMetrics.lowScore}〜${activeMetrics.highScore}`
       : "確定";
   } else {
     document.getElementById("hdrPred").textContent = "-";
@@ -4015,7 +4015,7 @@ function renderHeaderAndAnalytics() {
       const bi = totals.indexOf(Math.min(...totals));
       const br = full18[bi];
       document.getElementById("aggBestScore").innerHTML = ptWrap(totals[bi], fmtP(roundPutt18(br)));
-      document.getElementById("aggBestSub").textContent = (br.date || "").slice(5).replace("-", "/") + " ›";
+      document.getElementById("aggBestSub").textContent = (br.date || "").replace(/-/g, "/") + " ›";
       aggBestRoundId = br.id;
     } else {
       document.getElementById("aggAvgScore").textContent = "-";
