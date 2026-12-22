@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<title>Golf Score & Analytics v5.77</title>
+<title>Golf Score & Analytics v5.81</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root {
@@ -274,6 +274,8 @@
   #advToggle.on { background:#f0fdfa; border-color:#99f6e4; color:var(--primary); }
   .hole-btn.done { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
   .hole-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .hole-btn .hb-pt { position:absolute; right:3px; bottom:2px; font-size:9px; font-weight:800; line-height:1; opacity:.85; color:#065f46; }
+  .hole-btn.active .hb-pt { color:#fff; }
   .hole-btn .mini {
     display: block;
     font-size: 12px;
@@ -665,7 +667,8 @@
   }
   .hist-score { display:inline-flex; align-items:flex-end; gap:2px; font-weight:900; font-size:24px; line-height:1.15; color:var(--primary); }
   .hist-score sub { font-size:11px; font-weight:800; line-height:1; opacity:.85; margin-bottom:3px; }
-  .hist-score sub:empty { display:none; }
+  .hist-score sub { min-width:16px; }
+  .hist-score sub:empty { display:block; visibility:hidden; }
   .hist-top:active { background: #f1f5f9; }
   .hist-item.expanded .hist-top { background: #f8fafc; }
   .hist-drawer-wrap {
@@ -735,7 +738,7 @@
 
 <header>
   <div class="header-top">
-    <span class="ver-badge">v5.77</span>
+    <span class="ver-badge">v5.81</span>
     <div class="top-tabs">
       <button class="top-tab-btn active" id="tabBtnInput" onclick="switchTab('input')">入力</button>
       <button class="top-tab-btn" id="tabBtnAnalytics" onclick="switchTab('analytics')">分析</button>
@@ -1060,7 +1063,7 @@
   <div class="modal-card">
     <h3>クラウド同期</h3>
     <p>半角英数字のIDとパスワード（6文字以上）で同期します。初回は「新規登録」を押してください。</p>
-    <input id="authIdInput" class="field-inp" type="text" placeholder="ログインID" autocomplete="username">
+    <input id="authIdInput" class="field-inp" type="text" placeholder="ログインID" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="email">
     <input id="authPassInput" class="field-inp" type="password" placeholder="パスワード（6文字以上）" autocomplete="current-password">
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px;">
       <button class="action-btn" style="background:var(--primary);color:#fff;min-height:46px;" onclick="cloudLogin()">ログイン</button>
@@ -3339,7 +3342,7 @@ function renderHoleGrid() {
     const miss = state.advancedInput && advMissing(h).length > 0 && sharedViewRound === null;
     btn.className = "hole-btn" + (isDone ? " done" : "") + (miss ? " miss" : "") + (idx === state.curHoleIdx ? " active" : "");
     if (isDone) {
-      btn.innerHTML = `${h.hole}H<span class="mini">${h.strokes}</span>`;
+      btn.innerHTML = `${h.hole}H<span class="mini">${h.strokes}</span>${h.putts !== null ? `<span class="hb-pt">${h.putts}</span>` : ""}`;
     } else {
       btn.innerHTML = `${h.hole}H<span class="mini unplayed">P${h.par}</span>`;
     }
@@ -5159,8 +5162,10 @@ checkIncomingShareParam();
   const db = getFirestore(app);
   let currentUser = null;
 
-  function idToEmail(rawId) {
-    const clean = (rawId || "").trim().toLowerCase().replace(/[^a-z0-9._@-]/g, "");
+  // 全角の＠や英数字は半角にそろえる（以前は全角の＠が黙って消えていた）
+  function idToEmail(rawId, legacy) {
+    const src = legacy ? (rawId || "") : (rawId || "").normalize("NFKC");
+    const clean = src.trim().toLowerCase().replace(/[^a-z0-9._@-]/g, "");
     if (!clean) return null;
     return clean.includes("@") ? clean : `${clean}@golf-score-analysis.local`;
   }
@@ -5205,7 +5210,14 @@ checkIncomingShareParam();
     const email = idToEmail(rawId);
     if (!email || !pass) return alert("IDとパスワードを入力してください。");
     try {
-      await signInWithEmailAndPassword(auth, email, pass);
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+      } catch (e1) {
+        // 以前の規則（全角の＠が消える）で作ったアカウントにも入れるようにする
+        const old = idToEmail(rawId, true);
+        if (!old || old === email) throw e1;
+        await signInWithEmailAndPassword(auth, old, pass);
+      }
       closeAuthModal();
     } catch (e) {
       alert("ログインエラー: " + e.message);
