@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<title>Golf Score & Analytics v5.81</title>
+<title>Golf Score & Analytics v5.84</title>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
   :root {
@@ -738,7 +738,7 @@
 
 <header>
   <div class="header-top">
-    <span class="ver-badge">v5.81</span>
+    <span class="ver-badge">v5.84</span>
     <div class="top-tabs">
       <button class="top-tab-btn active" id="tabBtnInput" onclick="switchTab('input')">入力</button>
       <button class="top-tab-btn" id="tabBtnAnalytics" onclick="switchTab('analytics')">分析</button>
@@ -1056,6 +1056,21 @@
     <h3>コース整理</h3>
     <div id="courseManagerList"></div>
     <button class="action-btn btn-undo" style="width:100%;margin-top:10px;min-height:40px;font-size:13px;" onclick="closeCourseManager()">閉じる</button>
+  </div>
+</div>
+
+<div id="accountModal" class="modal-backdrop">
+  <div class="modal-card">
+    <h3>アカウント</h3>
+    <p>ログイン中：<strong id="accountIdText"></strong>（クラウドに同期されています）</p>
+    <input id="accCurPass" class="field-inp" type="password" placeholder="現在のパスワード" autocomplete="current-password">
+    <input id="accNewPass" class="field-inp" type="password" placeholder="新しいパスワード（6文字以上）" autocomplete="new-password">
+    <div id="accMsg" style="min-height:18px;font-size:13px;font-weight:700;margin:2px 0 6px;"></div>
+    <button class="action-btn" style="background:var(--primary);color:#fff;min-height:46px;width:100%;" onclick="cloudChangePassword()">パスワードを変更</button>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
+      <button class="action-btn" style="min-height:44px;" onclick="closeAccountModal()">閉じる</button>
+      <button class="action-btn" style="min-height:44px;color:var(--danger);" onclick="cloudLogoutFromAccount()">ログアウト</button>
+    </div>
   </div>
 </div>
 
@@ -5138,7 +5153,10 @@ checkIncomingShareParam();
     onAuthStateChanged,
     signInWithEmailAndPassword,
     createUserWithEmailAndPassword,
-    signOut
+    signOut,
+    EmailAuthProvider,
+    reauthenticateWithCredential,
+    updatePassword
   } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
   import {
     getFirestore,
@@ -5170,6 +5188,35 @@ checkIncomingShareParam();
     return clean.includes("@") ? clean : `${clean}@golf-score-analysis.local`;
   }
 
+  // 通信・認証のエラーを、利用者向けの日本語にする（技術的なコードは末尾に小さく残す）
+  function friendlyError(e, ctx) {
+    const code = String((e && e.code) || "").replace(/^(auth|firestore)\//, "");
+    const msg = String((e && e.message) || "");
+    const table = {
+      "email-already-in-use": "このIDはすでに使われています。別のIDにするか、「ログイン」を押してください。",
+      "invalid-credential": ctx === "signup" ? "登録できませんでした。入力をご確認ください。" : "IDまたはパスワードが違います。",
+      "wrong-password": "パスワードが違います。",
+      "user-not-found": "このIDは登録されていません。IDをご確認いただくか、「新規登録」を押してください。",
+      "invalid-email": "IDに使えない文字が含まれています。半角の英数字と . _ - @ が使えます。",
+      "missing-password": "パスワードを入力してください。",
+      "weak-password": "パスワードが短すぎます。6文字以上にしてください。",
+      "too-many-requests": "試行が多すぎます。しばらく待ってから、もう一度お試しください。",
+      "network-request-failed": "通信できません。電波の良い場所でもう一度お試しください。",
+      "operation-not-allowed": "いまは新規登録を受け付けていません。",
+      "user-disabled": "このアカウントは利用できません。",
+      "requires-recent-login": "安全のため、いちどログアウトして、ログインし直してからお試しください。",
+      "permission-denied": "クラウドに保存できませんでした。ログインし直してからお試しください。",
+      "unauthenticated": "ログインの有効期限が切れました。ログインし直してください。",
+      "resource-exhausted": "クラウドの利用が集中しています。時間をおいて、もう一度お試しください。",
+      "unavailable": "クラウドにつながりません。電波が戻ると自動で同期します。",
+      "deadline-exceeded": "クラウドにつながりません。電波が戻ると自動で同期します。"
+    };
+    if (table[code]) return table[code];
+    if (/timeout|offline|network/i.test(msg)) return "通信できません。電波が戻ると自動で同期します。";
+    const base = ctx === "signup" ? "登録できませんでした。" : ctx === "login" ? "ログインできませんでした。" : ctx === "save" ? "クラウドに保存できませんでした。" : ctx === "load" ? "クラウドから読み込めませんでした。" : "うまくいきませんでした。";
+    return base + "時間をおいて、もう一度お試しください。" + (code ? `（${code}）` : "");
+  }
+
   window.openAuthModal = function() {
     document.getElementById("authModal").classList.add("open");
   };
@@ -5181,9 +5228,10 @@ checkIncomingShareParam();
   window.handleCloudPillClick = function() {
     if (currentUser) {
       const myId = (currentUser.email || "").replace("@golf-score-analysis.local", "");
-      if (confirm(`${myId} でログイン中（クラウドに同期されています）\nログアウトしますか？`)) {
-        window.cloudLogout();
-      }
+      document.getElementById("accountIdText").textContent = myId;
+      ["accCurPass", "accNewPass"].forEach(id => { document.getElementById(id).value = ""; });
+      document.getElementById("accMsg").textContent = "";
+      document.getElementById("accountModal").classList.add("open");
     } else {
       window.openAuthModal();
     }
@@ -5193,14 +5241,13 @@ checkIncomingShareParam();
     const rawId = document.getElementById("authIdInput").value;
     const pass = document.getElementById("authPassInput").value;
     const email = idToEmail(rawId);
-    if (!email) return alert("半角英数字でIDを入力してください。");
+    if (!email) return alert("IDを入力してください。半角の英数字と . _ - が使えます。");
     if (!pass || pass.length < 6) return alert("パスワードは6文字以上にしてください。");
     try {
       await createUserWithEmailAndPassword(auth, email, pass);
       closeAuthModal();
-      alert("登録完了！");
     } catch (e) {
-      alert("登録エラー: " + e.message);
+      alert(friendlyError(e, "signup"));
     }
   };
 
@@ -5216,12 +5263,44 @@ checkIncomingShareParam();
         // 以前の規則（全角の＠が消える）で作ったアカウントにも入れるようにする
         const old = idToEmail(rawId, true);
         if (!old || old === email) throw e1;
-        await signInWithEmailAndPassword(auth, old, pass);
+        try { await signInWithEmailAndPassword(auth, old, pass); } catch (e2) { throw e1; }
       }
       closeAuthModal();
     } catch (e) {
-      alert("ログインエラー: " + e.message);
+      alert(friendlyError(e, "login"));
     }
+  };
+
+  window.closeAccountModal = function() {
+    document.getElementById("accountModal").classList.remove("open");
+  };
+
+  window.cloudChangePassword = async function() {
+    const cur = document.getElementById("accCurPass").value;
+    const nw = document.getElementById("accNewPass").value;
+    const msg = document.getElementById("accMsg");
+    const say = (t, ok) => { msg.textContent = t; msg.style.color = ok ? "#047857" : "#dc2626"; };
+    if (!currentUser) return say("ログインしていません。", false);
+    if (!cur) return say("現在のパスワードを入力してください。", false);
+    if (!nw || nw.length < 6) return say("新しいパスワードは6文字以上にしてください。", false);
+    if (nw === cur) return say("今のパスワードと同じです。", false);
+    try {
+      await reauthenticateWithCredential(currentUser, EmailAuthProvider.credential(currentUser.email, cur));
+      await updatePassword(currentUser, nw);
+      document.getElementById("accCurPass").value = "";
+      document.getElementById("accNewPass").value = "";
+      say("パスワードを変更しました。", true);
+    } catch (e) {
+      const c = String(e && e.code || "");
+      if (/wrong-password|invalid-credential/.test(c)) say("現在のパスワードが違います。", false);
+      else if (/too-many-requests/.test(c)) say("試行が多すぎます。しばらく待ってからやり直してください。", false);
+      else say(friendlyError(e, "password"), false);
+    }
+  };
+
+  window.cloudLogoutFromAccount = async function() {
+    closeAccountModal();
+    await window.cloudLogout();
   };
 
   window.cloudLogout = async function() {
@@ -5305,7 +5384,7 @@ checkIncomingShareParam();
       const displayId = (currentUser.email || "").replace("@golf-score-analysis.local", "");
       updateSyncStatusUI(`同期済（${new Date().toLocaleTimeString()}）: ${displayId}`);
     } catch (e) {
-      updateSyncStatusUI(e.message === "timeout" ? "電波待ち：端末に保存済み。つながり次第、自動で同期します" : `保存エラー: ${e.message}`, e.message !== "timeout");
+      updateSyncStatusUI(e.message === "timeout" ? "電波待ち：端末に保存済み。つながり次第、自動で同期します" : friendlyError(e, "save"), e.message !== "timeout");
     }
     updatePill();
   };
@@ -5359,7 +5438,7 @@ checkIncomingShareParam();
       if (!isDirty()) updateSyncStatusUI(`接続済（${displayId} / ${state.history.length}件）`);
       return { ok: true, merged: dirty };
     } catch (e) {
-      updateSyncStatusUI(!navigator.onLine || e.message === "timeout" || /offline/i.test(e.message) ? "オフライン：端末のデータで動作中。電波が戻ると自動で同期します" : `接続エラー: ${e.message}`, false);
+      updateSyncStatusUI(!navigator.onLine || e.message === "timeout" || /offline/i.test(e.message) ? "オフライン：端末のデータで動作中。電波が戻ると自動で同期します" : friendlyError(e, "load"), false);
       return { ok: false, error: e };
     } finally {
       reconciling = false;
